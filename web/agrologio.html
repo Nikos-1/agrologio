@@ -1717,9 +1717,11 @@ function renderMachines(){const el=$('#machCard');if(!el)return;if(document.acti
     try{if(id)await db.doc('entries/'+id).set(d);else await db.collection('entries').add(d);toast('Το μηχάνημα αποθηκεύτηκε')}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code))}}}
 
 /* ---------- unpaid costs and incomes ---------- */
+const owedLine=l=>!(l.cat==='labor'&&l.worker)&&l.cat!=='family'&&!l.fromStock;
 function debts(){const g=new Map();for(const [id,e] of S.entries){if(!e.unpaid)continue;const k=e.group||id;
-    // Named workers are settled in «Εργάτες», so their days are not counted twice here.
-    const amt=e.kind==='income'?num(e.amount):(e.lines||[]).filter(l=>!(l.cat==='labor'&&l.worker)).reduce((a,l)=>a+num(l.amount),0);if(amt<0.005)continue;
+    // Named workers are settled in «Εργάτες», so their days are not counted twice here. Family work is paid to no one,
+    // and products taken from the store were paid when they were bought, so neither is owed.
+    const amt=e.kind==='income'?num(e.amount):(e.lines||[]).filter(owedLine).reduce((a,l)=>a+num(l.amount),0);if(amt<0.005)continue;
     const o=g.get(k)||{ids:[],e,amt:0,fields:[]};o.ids.push(id);o.amt+=amt;const fn=e.kind==='farm'?'Όλο το κτήμα':S.fields.get(e.fieldId)?.name;if(fn&&!o.fields.includes(fn))o.fields.push(fn);g.set(k,o)}
   return [...g.values()].sort((a,b)=>a.e.date.localeCompare(b.e.date))}
 function debtsHtml(){const ds=debts(),ws=workerList().filter(w=>w.owed>0.004),wa=workerList().filter(w=>w.owed<-0.004);if(!ds.length&&!ws.length&&!wa.length)return '';
