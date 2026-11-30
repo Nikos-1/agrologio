@@ -725,10 +725,11 @@ function seasonAtDate(fid,d){const k='sad|'+fid+'|'+d;if(memo.has(k))return memo
   memo.set(k,r);return r}
 const isCurrentFarm=e=>farmTargets(e).some(t=>t.share>0&&seasonAtDate(t.id,e.date)===openSeason(t.id));
 function allSeasons(){const s=new Set([...S.entries.values()].map(e=>e.season).filter(Boolean));if(!s.size)for(const id of S.fields.keys())s.add(openSeason(id));return [...s].sort((a,b)=>b-a)}
-// One name for a harvest year in the filters: olive years run across two calendar years, vine years do not.
-function seasonOpt(y){const cr=new Set([...S.fields.values()].map(f=>f.crop));const o=seasonName(y,'olive'),v=String(y);
-  return cr.has('olive')&&cr.has('vine')?`${o} ελιά · ${v} αμπέλι`:cr.has('vine')?v:o}
-const seasonName=(y,crop)=>crop==='olive'?`${y}–${String(y+1).slice(2)}`:String(y);
+// One name for a harvest year in the filters, the same for every crop.
+function seasonOpt(y){return seasonName(y)}
+// A season ends with its harvest, even when the harvest runs into the next calendar year, and is named by the two years
+// before that harvest: the olive harvest of autumn 2027 (finished even in 2028) and the vine harvest of 2027 are both «2026–27».
+const seasonName=y=>`${y-1}–${String(y).slice(2)}`;
 
 /* ---------- computations ---------- */
 const entryCost=e=>(e.lines||[]).reduce((a,l)=>a+num(l.amount),0);
@@ -1758,7 +1759,7 @@ function subTypesHtml(st){const keys=new Set(st.map(s=>s.fieldId+'|'+s.season));
   for(const e of S.entries.values()){if(e.kind!=='income'||e.incomeKind!=='subsidy'||!keys.has(e.fieldId+'|'+e.season))continue;const k=e.season;(by[k]??={})[e.subsidyType||'other']=(by[k][e.subsidyType||'other']||0)+num(e.amount)}
   const ys=Object.keys(by).sort((a,b)=>b-a);if(!ys.length)return '';const used=SUB_TYPES.filter(([k])=>ys.some(y=>by[y][k]));
   return `<div class="card"><h2>Επιδοτήσεις ανά είδος</h2><div class="tablewrap"><table class="rep"><thead><tr><th>Χρονιά</th>${used.map(([,n])=>`<th class="r">${n}</th>`).join('')}<th class="r">Σύνολο</th></tr></thead>
-  <tbody>${ys.map(y=>`<tr><td>${y}</td>${used.map(([k])=>`<td class="r">${by[y][k]?money(by[y][k]):'–'}</td>`).join('')}<td class="r"><b>${money(Object.values(by[y]).reduce((a,b)=>a+b,0))}</b></td></tr>`).join('')}</tbody></table></div>
+  <tbody>${ys.map(y=>`<tr><td>${seasonName(+y)}</td>${used.map(([k])=>`<td class="r">${by[y][k]?money(by[y][k]):'–'}</td>`).join('')}<td class="r"><b>${money(Object.values(by[y]).reduce((a,b)=>a+b,0))}</b></td></tr>`).join('')}</tbody></table></div>
   <p class="note">Από τα έσοδα «Επιδότηση», με το είδος που διάλεξες σε καθένα. Σύγκρινέ τα με τις πληρωμές που δείχνει το myAGRO.</p></div>`}
 function elgaRows(){const dmg=[...S.entries].filter(([,e])=>e.kind==='work'&&e.damage).map(([id,e])=>({id,...e})).sort((a,b)=>b.date.localeCompare(a.date));
   const comp=[...S.entries.values()].filter(e=>e.kind==='income'&&e.incomeKind==='elga');return {dmg,comp}}
