@@ -206,6 +206,9 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .kpi:hover{border-color:var(--accent)}.kpi.out{border-top:3px solid var(--bad)}.kpi.in{border-top:3px solid var(--good)}.kpi.out .big{color:var(--bad)}.kpi.in .big{color:var(--good)}
 @media (max-width:560px){.kpis{gap:6px}.kpi{padding:8px}.kpi .big{font-size:1.1rem}.kpi .note{display:none}.kpi .label{font-size:.68rem}}
 .kcard p{margin:6px 0 0}.kcard .kcmp{margin-top:10px}.ktot{margin-top:-6px}
+/* 0.13.1: the three boxes start on the same line in every card of a row */
+.kgrid{row-gap:12px}.kcard{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start}
+.kcard .khead{align-self:start}.kcard .kpis{align-self:start}.kcard .kfoot>p:first-child{margin-top:10px}.kcard .kfoot:empty{display:none}
 .home-side{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
 .ftab .fname{font-weight:700;text-align:left;padding:0}.ftab tr[hidden]{display:none!important}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:nowrap}.seg button{border:0;border-radius:0;box-shadow:none;background:none;padding:6px 12px;min-height:0;color:var(--muted)}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
@@ -911,13 +914,13 @@ function homeGroups(fs,st){const g=new Map();
 const lv=o=>Object.entries(o).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 function kpiHtml(g){const base={crop:g.crop,season:g.multi?g.season:'open'},d=g.then>0.5?(g.now-g.then)/g.then:null;
   const cmp=d==null?'':`<p class="note kcmp">Πέρσι τέτοια εποχή είχες ξοδέψει ${money(g.then)}. Φέτος ${money(g.now)}, ${Math.abs(d)<0.005?'το ίδιο':`<b class="${d>0?'neg':'pos'}">${d>0?'↑':'↓'} ${nf.format(Math.round(Math.abs(d)*100))}% ${d>0?'περισσότερα':'λιγότερα'}</b>`}.</p>`;
-  return `<div class="card kcard"><div class="row" style="justify-content:space-between"><h3>${cropChip(g.crop)} Χρονιά ${seasonName(g.season,g.crop)}</h3><span class="chip open">σε εξέλιξη</span></div>
-  ${g.multi?`<p class="note ksub"><b>${g.status}</b> · ${plural(g.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(g.names.join(', '))}</p>`:''}
+  return `<div class="card kcard"><div class="khead"><div class="row" style="justify-content:space-between"><h3>${cropChip(g.crop)} Χρονιά ${seasonName(g.season,g.crop)}</h3><span class="chip open">σε εξέλιξη</span></div>
+  ${g.multi?`<p class="note ksub"><b>${g.status}</b> · ${plural(g.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(g.names.join(', '))}</p>`:''}</div>
   <div class="kpis">
     <button type="button" class="kpi out" data-act="logView" data-arg="${lv({...base,kind:'cost'})}"><span class="label">Έξοδα</span><span class="big">${money(g.cost)}</span><span class="note">πάτα για ανάλυση</span></button>
     <button type="button" class="kpi in" data-act="logView" data-arg="${lv({...base,kind:'income'})}"><span class="label">Έσοδα</span><span class="big">${money(g.income)}</span><span class="note">${g.sub?`και ${money(g.sub)} εκτίμηση επιδότησης`:'πωλήσεις και λοιπά'}</span></button>
     <button type="button" class="kpi" data-act="logView" data-arg="${lv(base)}"><span class="label">Καθαρό μέχρι σήμερα</span><span class="big ${signCls(g.net)}">${money(g.net)}</span><span class="note">${g.sub?'μαζί με την εκτίμηση επιδότησης':'έσοδα μείον έξοδα'}</span></button>
-  </div>${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div>`}
+  </div><div class="kfoot">${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div></div>`}
 let homeCrop='',homeQv='';
 function fieldTableHtml(fs,st){const crops=[...new Set(fs.map(f=>f.crop))];
   const rows=fs.map(f=>{const se=openSeason(f.id),s=st.find(x=>x.fieldId===f.id&&x.season===se),p=st.find(x=>x.fieldId===f.id&&x.season===se-1),has=s&&(s.cost||s.income);
