@@ -42,18 +42,25 @@ const COLLECTIONS = ['fields', 'entries', 'settings', 'photos'];
 // --smoke-test (used by the release workflow with an empty --user-data-dir): start, load the page, exit 0. No dialogs, no updates.
 const SMOKE = app.commandLine.hasSwitch('smoke-test');
 let SQL, db, dbPath;
+// Photos live in a file of their own (pdb), so saving an entry does not write every photo to the disk again.
+let pdb, photosPath;
 
-// Write the whole database to disk safely: temp file, flush to disk, then replace.
-function persist() {
-  const tmp = dbPath + '.tmp';
-  const fd = fs.openSync(tmp, 'w');
-  try { fs.writeSync(fd, Buffer.from(db.export())); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  // Antivirus or OneDrive can hold the file for a moment: try again a few times before giving up.
+// Antivirus or OneDrive can hold a file for a moment: try again a few times before giving up.
+function renameRetry(from, to) {
   for (let i = 0; ; i++) {
-    try { fs.renameSync(tmp, dbPath); return; }
+    try { fs.renameSync(from, to); return; }
     catch (e) { if (i >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100 * (i + 1)); }
   }
 }
+// Write a whole database to disk safely: temp file, flush to disk, then replace.
+function writeDb(d, file) {
+  const tmp = file + '.tmp';
+  const fd = fs.openSync(tmp, 'w');
+  try { fs.writeSync(fd, Buffer.from(d.export())); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  renameRetry(tmp, file);
+}
+const persist = () => writeDb(db, dbPath);
+const persistPhotos = () => writeDb(pdb, photosPath);
 
 const backupDir = () => { const d = path.join(app.getPath('userData'), 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
@@ -74,15 +81,42 @@ function cloudSave(c) { try { fs.writeFileSync(cloudCfgPath(), JSON.stringify(c)
 function oneDriveDir() { for (const k of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) { const d = process.env[k]; try { if (d && fs.statSync(d).isDirectory()) return d; } catch {} } return null; }
 function cloudDir(c = cloudCfg()) { if (c.dir) return c.dir; const o = oneDriveDir(); return o ? path.join(o, 'Αγρολόγιο') : null; }
 const CLOUD_PREFIX = 'Αγρολόγιο-';
+// One copy of the photos next to the daily copies (not .sqlite, so it is never offered as a copy of the data). Rewritten only when photos changed.
+const CLOUD_PHOTOS = 'Αγρολόγιο-φωτογραφίες.photos', BACKUP_PHOTOS = 'φωτογραφίες.photos';
+function copyPhotosTo(dest) {
+  if (!photosPath || !fs.existsSync(photosPath)) return;
+  try { if (fs.existsSync(dest) && fs.statSync(dest).mtimeMs >= fs.statSync(photosPath).mtimeMs) return; } catch {}
+  const tmp = dest + '.tmp';
+  try { fs.copyFileSync(photosPath, tmp); renameRetry(tmp, dest); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+}
+// Photos from another file (an older copy where they were kept with the data, or the photos copy next to a restored one): added, never removed.
+function mergePhotos(src) {
+  const r = src.exec('SELECT id, data FROM photos')[0]; if (!r || !r.values.length) return 0;
+  const ins = pdb.prepare('INSERT OR IGNORE INTO photos (id, data) VALUES (?, ?)');
+  for (const v of r.values) ins.run(v); ins.free(); persistPhotos(); return r.values.length;
+}
+const photoSchema = d => d.run(`CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK (json_valid(data)), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+function openPhotos() {
+  photosPath = path.join(app.getPath('userData'), 'katastixo-photos.sqlite');
+  pdb = (fs.existsSync(photosPath) && tryOpen(photosPath)) || (fs.existsSync(path.join(backupDir(), BACKUP_PHOTOS)) && tryOpen(path.join(backupDir(), BACKUP_PHOTOS))) || new SQL.Database();
+  photoSchema(pdb); persistPhotos();
+}
+// Photos still inside the data file (before 0.13.0, or a restored older copy): moved to the photos file, then the data file is made small again.
+function movePhotosOut() {
+  if (mergePhotos(db) === 0) return;
+  db.run('DELETE FROM photos'); db.exec('VACUUM'); persist(); log('photos moved to', photosPath);
+}
 // On by default when OneDrive is there; the user can turn it off in Ρυθμίσεις.
 const cloudOn = c => c.on ?? !!oneDriveDir();
 function cloudCopy() {
   const c = cloudCfg(); if (!cloudOn(c) || SMOKE) return;
   const dir = cloudDir(c); if (!dir || !fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0) return;
+  for (const f of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) if (f.startsWith(CLOUD_PREFIX) && f.endsWith('.tmp')) fs.rmSync(path.join(dir, f), { force: true });
   try {
     fs.mkdirSync(dir, { recursive: true });
     const dest = path.join(dir, `${CLOUD_PREFIX}${stamp().slice(0, 10)}.sqlite`), tmp = dest + '.tmp';
-    fs.copyFileSync(dbPath, tmp); fs.renameSync(tmp, dest);
+    try { fs.copyFileSync(dbPath, tmp); renameRetry(tmp, dest); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+    copyPhotosTo(path.join(dir, CLOUD_PHOTOS));
     const mine = fs.readdirSync(dir).filter(f => f.startsWith(CLOUD_PREFIX) && f.endsWith('.sqlite')).map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
     for (const o of mine.slice(14)) fs.rmSync(path.join(dir, o.f), { force: true });
     c.last = new Date().toISOString(); delete c.err;
@@ -143,23 +177,26 @@ async function openDb() {
   backupOnNewVersion();
   seedOnce();
   persist();
+  openPhotos(); movePhotosOut();
   // An empty database is never copied over a daily backup (it would push a good copy out).
   const hasData = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0] > 0;
-  if (hasData) { try { backupFile('ημερήσιο', stamp().slice(0, 10), 7); } catch {} cloudCopy(); }
+  if (hasData) { try { backupFile('ημερήσιο', stamp().slice(0, 10), 7); copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch {} cloudCopy(); }
   // The program may stay open for days: refresh the day's copy every hour and on exit too.
-  const daily = () => { try { const n = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0]; if (n > 0) { backupFile('ημερήσιο', stamp().slice(0, 10), 7); cloudCopy(); } } catch (e) { log('daily backup', e.code || e.message); } };
+  const daily = () => { try { const n = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0]; if (n > 0) { backupFile('ημερήσιο', stamp().slice(0, 10), 7); try { copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch (e) { log('photos backup', e.code || e.message); } cloudCopy(); } } catch (e) { log('daily backup', e.code || e.message); } };
   if (!SMOKE) { setInterval(daily, 60 * 60 * 1000).unref?.(); app.on('before-quit', daily); }
   return true;
 }
 
 // Run one change; if it cannot be written to disk, undo it in memory too, so nothing half-saved is left behind.
+const dbOf = c => c === 'photos' ? pdb : db;
 function writeChange(c, id, apply) {
-  const prev = db.exec(`SELECT data FROM ${c} WHERE id = ?`, [id])[0]?.values[0][0];
-  apply();
-  try { persist(); }
+  const d = dbOf(c);
+  const prev = d.exec(`SELECT data FROM ${c} WHERE id = ?`, [id])[0]?.values[0][0];
+  apply(d);
+  try { c === 'photos' ? persistPhotos() : persist(); }
   catch (err) {
-    if (prev === undefined) db.run(`DELETE FROM ${c} WHERE id = ?`, [id]);
-    else db.run(`INSERT OR REPLACE INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now'))`, [id, prev]);
+    if (prev === undefined) d.run(`DELETE FROM ${c} WHERE id = ?`, [id]);
+    else d.run(`INSERT OR REPLACE INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now'))`, [id, prev]);
     throw new Error('Δεν γράφτηκε στον δίσκο (' + (err.code || err.message) + ')');
   }
   return true;
@@ -218,37 +255,43 @@ handle('db:all', () => {
   }
   return out;
 });
-handle('db:get', (_e, c, id) => { check(c); const v = db.exec(`SELECT data FROM ${c} WHERE id = ?`, [String(id)])[0]?.values[0][0]; return v === undefined ? null : JSON.parse(v); });
+handle('db:get', (_e, c, id) => { check(c); const v = dbOf(c).exec(`SELECT data FROM ${c} WHERE id = ?`, [String(id)])[0]?.values[0][0]; return v === undefined ? null : JSON.parse(v); });
 handle('db:set', (_e, c, id, data) => {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('bad document');
   check(c); id = String(id);
-  return writeChange(c, id, () => db.run(`INSERT INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`, [id, JSON.stringify(data)]));
+  return writeChange(c, id, d => d.run(`INSERT INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`, [id, JSON.stringify(data)]));
 });
 // Many writes at once (backup import, KML), saved to disk once. If the disk write fails, nothing of it stays.
 handle('db:bulk', (_e, ops) => {
   if (!Array.isArray(ops)) throw new Error('bad ops');
-  const before = db.export();
-  try {
-    db.run('BEGIN');
-    for (const o of ops) {
+  const ph = ops.filter(o => o && o.c === 'photos'), rest = ops.filter(o => !o || o.c !== 'photos');
+  // Photos first (they are only added or removed with their entry), then the data in one go.
+  const run = (d, list) => {
+    d.run('BEGIN');
+    for (const o of list) {
       const c = check(o.c), id = String(o.id);
-      if (o.del) db.run(`DELETE FROM ${c} WHERE id = ?`, [id]);
+      if (o.del) d.run(`DELETE FROM ${c} WHERE id = ?`, [id]);
       else {
         if (!o.data || typeof o.data !== 'object' || Array.isArray(o.data)) throw new Error('bad document');
-        db.run(`INSERT INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`, [id, JSON.stringify(o.data)]);
+        d.run(`INSERT INTO ${c} (id, data, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at`, [id, JSON.stringify(o.data)]);
       }
     }
-    db.run('COMMIT');
-    persist();
-  } catch (err) {
-    try { db.close(); } catch {}
-    db = new SQL.Database(before);
-    throw new Error('Δεν γράφτηκε στον δίσκο (' + (err.code || err.message) + ')');
+    d.run('COMMIT');
+  };
+  if (ph.length) {
+    const before = pdb.export();
+    try { run(pdb, ph); persistPhotos(); }
+    catch (err) { try { pdb.close(); } catch {} pdb = new SQL.Database(before); throw new Error('Δεν γράφτηκε στον δίσκο (' + (err.code || err.message) + ')'); }
+  }
+  if (rest.length) {
+    const before = db.export();
+    try { run(db, rest); persist(); }
+    catch (err) { try { db.close(); } catch {} db = new SQL.Database(before); throw new Error('Δεν γράφτηκε στον δίσκο (' + (err.code || err.message) + ')'); }
   }
   return true;
 });
 handle('db:backup', (_e, prefix) => { backupFile(String(prefix).replace(/[^\p{L}\p{N}-]/gu, '').slice(0, 40) || 'χειροκίνητο', stamp(), 5); return true; });
-handle('db:delete', (_e, c, id) => { check(c); id = String(id); return writeChange(c, id, () => db.run(`DELETE FROM ${c} WHERE id = ?`, [id])); });
+handle('db:delete', (_e, c, id) => { check(c); id = String(id); return writeChange(c, id, d => d.run(`DELETE FROM ${c} WHERE id = ?`, [id])); });
 const SAVE_TYPES = ['pdf', 'xlsx', 'json', 'kmz', 'kml', 'csv'];
 handle('file:save', async (e, filename, bytes) => {
   const win = BrowserWindow.fromWebContents(e.sender);
@@ -266,6 +309,7 @@ handle('file:save', async (e, filename, bytes) => {
 // Wipe: replace the database with a brand-new, empty one (no seed).
 handle('db:reset', () => {
   backupFile('πριν-τη-διαγραφή', stamp(), 5);
+  try { if (fs.existsSync(photosPath)) fs.copyFileSync(photosPath, path.join(backupDir(), `φωτογραφίες-πριν-τη-διαγραφή-${stamp()}.photos`)); } catch (e) { log('photos before wipe', e.code || e.message); }
   // The new empty database replaces the old one only once it is on disk (a full disk leaves everything as it was).
   const old = db;
   db = new SQL.Database();
@@ -276,6 +320,7 @@ handle('db:reset', () => {
     persist();
   } catch (err) { try { db.close(); } catch {} db = old; throw new Error('Δεν γράφτηκε στον δίσκο (' + (err.code || err.message) + ')'); }
   try { old.close(); } catch {}
+  try { const op = pdb; pdb = new SQL.Database(); photoSchema(pdb); persistPhotos(); try { op.close(); } catch {} } catch (e) { log('photos wipe', e.code || e.message); }
   return true;
 });
 // Windows light/dark theme, for the "Σύμφωνα με το σύστημα" appearance option
@@ -321,6 +366,7 @@ async function restoreFromBackup() {
   const old = db; db = nd;
   try { createSchema(); persist(); } catch (err) { db = old; try { nd.close(); } catch {} return dialog.showErrorBox('Αγρολόγιο', 'Δεν έγινε η επαναφορά: ' + (err.code || err.message)); }
   try { old.close(); } catch {}
+  try { movePhotosOut(); for (const n of [CLOUD_PHOTOS, BACKUP_PHOTOS]) { const side = path.join(path.dirname(file), n); const sp = fs.existsSync(side) && tryOpen(side); if (sp) { mergePhotos(sp); sp.close(); } } } catch (e) { log('restore photos', e.code || e.message); }
   log('restored from', pick.f);
   for (const w of BrowserWindow.getAllWindows()) w.webContents.reload();
 }
