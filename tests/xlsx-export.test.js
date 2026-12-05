@@ -22,9 +22,18 @@ test('εξαγωγή Excel όπως την κάνει η σελίδα', () => {
   const bytes = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }));
   assert.strictEqual(Buffer.from(bytes.slice(0, 2)).toString(), 'PK');
 
-  const back = XLSX.read(bytes, { type: 'array', cellNF: true });
-  assert.deepStrictEqual(back.SheetNames, ['Ψεκασμοί-Λιπάνσεις']);
-  const sheet = back.Sheets['Ψεκασμοί-Λιπάνσεις'];
-  assert.deepStrictEqual(XLSX.utils.sheet_to_json(sheet), rows);
-  assert.strictEqual(sheet.A2.w, '05/12/2026');
+  // Ελέγχεται ό,τι γράφτηκε μέσα στο αρχείο, όχι πώς το διαβάζει πίσω η βιβλιοθήκη
+  // (η 0.20 δίνει τις ημερομηνίες αλλιώς στην ανάγνωση· η εφαρμογή δεν διαβάζει Excel).
+  const zip = XLSX.CFB.read(bytes, { type: 'array' });
+  const part = (name) => Buffer.from(XLSX.CFB.find(zip, name).content).toString('utf8');
+  assert.match(part('/xl/workbook.xml'), /<sheet name="Ψεκασμοί-Λιπάνσεις"/);
+  // Η ημερομηνία μένει αριθμός (05/12/2026 = 46361) με μορφή ημέρα/μήνας/έτος.
+  const sheet = part('/xl/worksheets/sheet1.xml');
+  const date2 = sheet.match(/<c r="A2" s="(\d+)"(?: t="n")?><v>46361<\/v><\/c>/);
+  assert.ok(date2, 'κελί A2: ' + sheet.match(/<c r="A2"[^]*?<\/c>/));
+  assert.match(sheet, /<c r="C2"[^>]*><v>12\.5<\/v><\/c>/);
+  const styles = part('/xl/styles.xml');
+  const xfs = styles.match(/<cellXfs[^>]*>([^]*?)<\/cellXfs>/)[1].match(/<xf [^>]*>/g);
+  const fmtId = xfs[Number(date2[1])].match(/numFmtId="(\d+)"/)[1];
+  assert.match(styles, new RegExp('<numFmt numFmtId="' + fmtId + '" formatCode="dd/mm/yyyy"/>'));
 });
