@@ -25,6 +25,10 @@ try {
   for (const f of ['main.js', 'preload.js', ...pages.map((p) => `app/lib/${p}`)]) run('--check', f);
   if (byHand) console.log('page ok');
 } catch (e) {
-  console.error(String(e.stderr || e.message).slice(-3000));
+  const output = String(e.stderr || e.message);
+  // A library file that cannot be found means the libraries are not (fully) installed.
+  const missing = output.match(/ENOENT[^\n]*?'([^'\n]*[\\/]node_modules[\\/][^'\n]*)'/)?.[1];
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  console.error(missing ? `Missing library file: ${missing}\nRun "${npm} ci --include=dev" first, then try again.` : output.slice(-3000));
   process.exit(2);
 }
