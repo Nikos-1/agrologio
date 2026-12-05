@@ -9,7 +9,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 const INSTALLER = 'C:\\pending\\Agrologio-Setup-0.14.0.exe';
 
 function setup({ saveFails = false, sendFails = false } = {}) {
-  const calls = [], windows = [], logged = [];
+  const calls = [], windows = [], logged = [], clock = { ms: 1000000 };
   const updater = new EventEmitter();
   updater.quitAndInstall = (silent, run) => calls.push(`quitAndInstall ${silent} ${run}`);
   const ui = {
@@ -31,12 +31,12 @@ function setup({ saveFails = false, sendFails = false } = {}) {
     windows.push(w); calls.push(`open ${status.phase}`);
     return w;
   };
-  const flow = createUpdateFlow({ updater, openWindow, ui, log: (...a) => logged.push(a.join(' ')) });
+  const flow = createUpdateFlow({ updater, openWindow, ui, log: (...a) => logged.push(a.join(' ')), now: () => clock.ms });
   const available = (version = '0.14.0') => updater.emit('update-available', { version });
   const progress = (percent) => updater.emit('download-progress', { percent });
   const downloaded = (version = '0.14.0') => updater.emit('update-downloaded', { version, downloadedFile: INSTALLER });
   const fail = () => updater.emit('error', new Error('net::ERR_CONNECTION_RESET'));
-  return { flow, updater, ui, calls, windows, logged, available, progress, downloaded, fail };
+  return { flow, updater, ui, calls, windows, logged, clock, available, progress, downloaded, fail };
 }
 const count = (calls, name) => calls.filter((c) => c.startsWith(name)).length;
 const noInstall = (t) => { assert.strictEqual(count(t.calls, 'send install'), 0); assert.strictEqual(count(t.calls, 'quitAndInstall'), 0); };
@@ -136,15 +136,47 @@ test('window cannot open: ready installs silently', async () => {
 });
 
 // Το πραγματικό quitAndInstall κλείνει την εφαρμογή μόνο αν ξεκίνησε ο εγκαταστάτης.
+const brokenInstaller = (t) => { t.updater.quitAndInstall = () => t.updater.emit('error', new Error("No update filepath provided, can't quit and install")); };
+
 test('a silent installer that does not start still closes the hidden app', async () => {
-  for (const choose of ['holdClose', 'installNow']) {
-    const t = setup();
-    t.updater.quitAndInstall = () => t.updater.emit('error', new Error("No update filepath provided, can't quit and install"));
-    t.available(); t.downloaded(); t.flow[choose]();
-    await t.windows[0].show(false);
-    assert.strictEqual(t.calls.at(-1), 'quit', choose);
-    assert.strictEqual(t.flow.holdClose(), false, choose);
-  }
+  const t = setup();
+  brokenInstaller(t);
+  t.available(); t.downloaded(); t.flow.holdClose();
+  await t.windows[0].show(false);
+  assert.strictEqual(t.calls.at(-1), 'quit');
+  assert.strictEqual(t.flow.holdClose(), false);
+});
+
+test('a silent installer that does not start after install now brings the app back', async () => {
+  const t = setup();
+  brokenInstaller(t);
+  t.available(); t.downloaded(); t.flow.installNow();
+  await t.windows[0].show(false);
+  assert.strictEqual(t.calls.at(-1), 'showApp');
+  assert.strictEqual(count(t.calls, 'quit'), 0);
+  // Ο ακροατής που βάλαμε για τη στιγμή της εγκατάστασης δεν μένει πίσω.
+  assert.strictEqual(t.updater.listenerCount('error'), 1);
+});
+
+test('cancel after install now brings the app back', async () => {
+  const t = setup();
+  t.available(); t.flow.installNow(); await t.windows[0].show();
+  await t.windows[0].close('cancel');
+  assert.strictEqual(t.calls.at(-1), 'showApp');
+  assert.strictEqual(count(t.calls, 'quit'), 0);
+  // Το παράθυρο έφυγε: δεν του γράφουμε άλλα.
+  assert.strictEqual(count(t.calls, 'send cancelled'), 0);
+  t.downloaded();
+  noInstall(t);
+  assert.strictEqual(t.flow.holdClose(), true);
+});
+
+test('a window lost after install now brings the app back', async () => {
+  const t = setup();
+  t.available(); t.flow.installNow(); await t.windows[0].show();
+  await t.windows[0].close('exit');
+  assert.strictEqual(t.calls.at(-1), 'showApp');
+  assert.strictEqual(count(t.calls, 'quit'), 0);
 });
 
 test('window cannot open: closing during the download just quits', async () => {
@@ -227,25 +259,70 @@ test('reopen before the window appears cancels that close for good', async () =>
   assert.strictEqual(t.flow.holdClose(), true);
 });
 
-test('reopen after the handover to the installer is refused', async () => {
+test('reopen after the handover asks the window to open the app again', async () => {
   const t = setup();
   t.available(); t.downloaded(); t.flow.holdClose(); await t.windows[0].show();
-  assert.strictEqual(t.flow.reopen(), false);
+  assert.strictEqual(t.flow.reopen(), true);
+  assert.deepStrictEqual(t.windows[0].sent.at(-1), { phase: 'install', version: '0.14.0', percent: 100, relaunch: true, installer: INSTALLER, args: ['--updated', '/S', '--force-run'] });
   assert.strictEqual(count(t.calls, 'showApp'), 0);
+  assert.strictEqual(count(t.calls, 'beforeInstall'), 1);
 });
 
-test('shutdown never starts an install', () => {
+test('reopen while the app quits after a failed download changes nothing', async () => {
   const t = setup();
-  t.available(); t.downloaded(); t.flow.systemShutdown();
+  t.available(); t.flow.holdClose(); await t.windows[0].show(); t.fail();
+  const sent = t.windows[0].sent.length;
+  assert.strictEqual(t.flow.reopen(), false);
+  assert.strictEqual(t.windows[0].sent.length, sent);
+});
+
+test('a shutdown question stops installs at once', () => {
+  const t = setup();
+  t.available(); t.downloaded(); t.flow.systemShutdown(false);
+  assert.strictEqual(t.flow.holdClose(), false);
+  assert.deepStrictEqual(t.calls, []);
+});
+
+// Τα Windows δεν λένε ποτέ «ακυρώθηκε»: η ερώτηση απλώς παλιώνει.
+test('a shutdown question that was cancelled stops counting after 30 seconds', () => {
+  const t = setup();
+  t.available(); t.downloaded(); t.flow.systemShutdown(false);
+  t.clock.ms += 29000;
+  assert.strictEqual(t.flow.holdClose(), false);
+  t.clock.ms += 1001;
+  assert.strictEqual(t.flow.holdClose(), true);
+});
+
+test('install now works at once after a cancelled shutdown', () => {
+  const t = setup();
+  t.available(); t.downloaded(); t.flow.systemShutdown(false);
+  t.flow.installNow();
+  assert.deepStrictEqual(t.calls, ['hideApp', 'open install']);
+});
+
+test('session end is final', () => {
+  const t = setup();
+  t.available(); t.downloaded(); t.flow.systemShutdown(true);
+  t.clock.ms += 3600000;
   assert.strictEqual(t.flow.holdClose(), false);
   t.flow.installNow();
   assert.deepStrictEqual(t.calls, []);
 });
 
+test('a shutdown question while install now waits brings the app back', async () => {
+  const t = setup();
+  t.available(); t.flow.installNow(); await t.windows[0].show();
+  t.flow.systemShutdown(false);
+  assert.deepStrictEqual(t.calls.slice(-2), ['send cancelled', 'showApp']);
+  assert.strictEqual(count(t.calls, 'quit'), 0);
+  t.downloaded();
+  noInstall(t);
+});
+
 test('shutdown while the window waits for the download closes without installing', async () => {
   const t = setup();
   t.available(); t.flow.holdClose(); await t.windows[0].show();
-  t.flow.systemShutdown();
+  t.flow.systemShutdown(false);
   assert.deepStrictEqual(t.calls.slice(-2), ['send cancelled', 'quit']);
   t.downloaded();
   noInstall(t);

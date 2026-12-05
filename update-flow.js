@@ -1,12 +1,15 @@
 // Πότε εγκαθίσταται μια ενημέρωση και τι βλέπει ο χρήστης στο μεταξύ. Χωρίς Electron: όλα τα
 // εξωτερικά (updater, παράθυρο, εφαρμογή) δίνονται από έξω, ώστε να δοκιμάζονται με node:test.
 const ARGS = ['--updated', '/S'];
+// Πόσο μετράει η ερώτηση τερματισμού των Windows όταν δεν ακολουθεί τερματισμός (ακυρώθηκε).
+const SHUTDOWN_ASKED_MS = 30000;
 
-function createUpdateFlow({ updater, openWindow, ui, log }) {
+function createUpdateFlow({ updater, openWindow, ui, log, now = Date.now }) {
   let status = 'none', version = null, percent = 0, collapsed = false, installer = null;
   let session = null;      // ένα κλείσιμο ή «Εγκατάσταση τώρα» σε εξέλιξη
   let leaving = false;     // η εφαρμογή κλείνει με δική μας εντολή: κανένα κλείσιμο δεν κρατιέται πια
-  let shuttingDown = false, saveFailed = false;
+  let sessionEnded = false, shutdownAskedAt = -Infinity, saveFailed = false;
+  const shuttingDown = () => sessionEnded || now() - shutdownAskedAt < SHUTDOWN_ASKED_MS;
 
   const state = () => ({ status, version, percent, collapsed });
   const changed = () => ui.notify(state());
@@ -21,14 +24,24 @@ function createUpdateFlow({ updater, openWindow, ui, log }) {
     try { ui.beforeInstall(); return true; } catch (e) { log('update save failed', e.message); saveFailed = true; bringBack(s); return false; }
   }
   // Ο εγκαταστάτης του electron-updater, αθόρυβα, όπως γινόταν πριν: όταν δεν υπάρχει δικό μας παράθυρο.
-  // Κλείνουμε και εμείς την εφαρμογή: αν ο εγκαταστάτης δεν ξεκινήσει, το electron-updater την αφήνει ανοιχτή, δηλαδή κρυφή.
-  function silentInstall(s) { s.handedOver = true; updater.quitAndInstall(true, s.relaunch); quit(); }
+  // Αν δεν ξεκινήσει, το electron-updater το λέει αμέσως με «error» και αφήνει την εφαρμογή ανοιχτή, δηλαδή κρυφή:
+  // μετά το «Εγκατάσταση τώρα» την ξαναδείχνουμε, αλλιώς την κλείνουμε εμείς.
+  function silentInstall(s) {
+    s.handedOver = true;
+    let failed = false;
+    const note = () => { failed = true; };
+    updater.once('error', note);
+    updater.quitAndInstall(true, s.relaunch);
+    updater.removeListener('error', note);
+    if (failed && s.relaunch) return bringBack(s);
+    quit();
+  }
 
+  const installMessage = (s) => ({ ...message(s, 'install'), installer, args: s.relaunch ? [...ARGS, '--force-run'] : [...ARGS] });
   function handOver(s) {
     if (!saved(s)) return;
-    const msg = { ...message(s, 'install'), installer, args: s.relaunch ? [...ARGS, '--force-run'] : [...ARGS] };
-    if (!tell(s, msg)) { tell(s, message(s, 'cancelled')); return silentInstall(s); }
-    s.handedOver = true; quit();
+    if (!tell(s, installMessage(s))) { tell(s, message(s, 'cancelled')); return silentInstall(s); }
+    s.handedOver = true; s.windowInstalls = true; quit();
   }
   function downloadFailed(s) {
     if (s.relaunch) return bringBack(s);
@@ -56,12 +69,16 @@ function createUpdateFlow({ updater, openWindow, ui, log }) {
     s.win.closed.then((how) => {
       if (session !== s || s.handedOver) return;
       // Ένα παράθυρο που δεν εμφανίστηκε ποτέ το χειρίζεται το «shown».
-      if (how === 'cancel' || s.shown) { session = null; quit(); }
+      if (how !== 'cancel' && !s.shown) return;
+      session = null;
+      // Μετά το «Εγκατάσταση τώρα» το πρόγραμμα δεν χάνεται: «Ακύρωση» (ή παράθυρο που χάθηκε) το ξαναφέρνει.
+      if (s.relaunch) { ui.showApp(); return changed(); }
+      quit();
     });
   }
 
   const pending = () => status === 'downloading' || status === 'ready';
-  const mayStart = () => pending() && !session && !leaving && !shuttingDown;
+  const mayStart = () => pending() && !session && !leaving && !shuttingDown();
 
   updater.on('update-available', (info) => {
     if (status === 'ready' && info.version === version) return;
@@ -90,20 +107,32 @@ function createUpdateFlow({ updater, openWindow, ui, log }) {
     state,
     later() { collapsed = true; changed(); },
     show() { collapsed = false; changed(); },
-    installNow() { if (mayStart()) start(true); },
+    // Το κλικ δείχνει ότι ο χρήστης είναι ακόμα εδώ: μια ερώτηση τερματισμού που έμεινε πίσω δεν μετράει.
+    installNow() { shutdownAskedAt = -Infinity; if (mayStart()) start(true); },
     // true: το κλείσιμο το αναλαμβάνει η ενημέρωση και ο καλών πρέπει να το ακυρώσει.
     holdClose() {
       if (!mayStart() || saveFailed) return false;
       start(false); return true;
     },
-    // Ο χρήστης ξανάνοιξε την εφαρμογή όσο το παράθυρο περίμενε τη λήψη.
+    // Ο χρήστης ξανάνοιξε την εφαρμογή όσο έτρεχε η ενημέρωση. true: το ανέλαβε η ενημέρωση.
     reopen() {
-      if (!session || session.handedOver) return false;
-      bringBack(session); return true;
+      if (!session) return false;
+      if (!session.handedOver) { bringBack(session); return true; }
+      if (!session.windowInstalls) return false;
+      // Η εφαρμογή ήδη κλείνει για την εγκατάσταση: το παράθυρο θα την ανοίξει ξανά μόλις τελειώσει.
+      session.relaunch = true;
+      tell(session, installMessage(session));
+      return true;
     },
-    systemShutdown() {
-      shuttingDown = true;
-      if (session && !session.handedOver) { tell(session, message(session, 'cancelled')); session = null; quit(); }
+    // Τερματισμός ή αποσύνδεση των Windows. «final» false: τα Windows ακόμα ρωτούν και μπορεί να ακυρωθεί.
+    systemShutdown(final) {
+      if (final) sessionEnded = true; else shutdownAskedAt = now();
+      const s = session;
+      if (!s || s.handedOver) return;
+      tell(s, message(s, 'cancelled'));
+      session = null;
+      if (s.relaunch) { ui.showApp(); return changed(); }
+      quit();
     },
   };
 }
