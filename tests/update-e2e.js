@@ -1,8 +1,9 @@
 // Πραγματική ενημέρωση από παλιά σε νέα έκδοση σε Windows, με τους πραγματικούς installers.
 //   node tests/update-e2e.js prepare <έκδοση>                    (μόνο στο μηχάνημα του ελέγχου: αλλάζει το package.json)
-//   node tests/update-e2e.js run <φάκελος-παλιάς> <φάκελος-νέας>
+//   node tests/update-e2e.js run <φάκελος-παλιάς> <φάκελος-νέας> [<φάκελος-δημοσιευμένης>]
 //   node tests/update-e2e.js first-run <πακεταρισμένο-πρόγραμμα>   (μόνο η δοκιμή της πρώτης εκκίνησης, και σε Linux)
 // Η παλιά εγκαθίσταται, η νέα σερβίρεται από αυτό το script και το πρόγραμμα οδηγείται μέσω DevTools.
+// «Δημοσιευμένη» είναι ο installer της τελευταίας έκδοσης που έχουν ήδη οι χρήστες, με τον δικό της κώδικα ενημέρωσης.
 const assert = require('node:assert');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -57,7 +58,22 @@ function serve(dir) {
 
 const ps = (command) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 60000 }).stdout.trim();
 const running = () => Number(ps('@(Get-Process Agrologio -ErrorAction SilentlyContinue).Count'));
-const killApp = () => ps('Get-Process Agrologio -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2');
+// Κλείνει ό,τι μπορεί να έμεινε από ένα σενάριο: το πρόγραμμα, εγκαταστάτες και παράθυρα ενημέρωσης.
+const killApp = () => ps(`Get-Process Agrologio, 'Agrologio-Setup*' -ErrorAction SilentlyContinue | Stop-Process -Force
+Get-CimInstance Win32_Process -Filter 'Name=''powershell.exe''' | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*update-window.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 2`);
+const installers = () => Number(ps("@(Get-Process 'Agrologio-Setup*' -ErrorAction SilentlyContinue).Count"));
+const shownWindows = () => Number(ps('@(Get-Process Agrologio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count'));
+// Πατά ένα κουμπί σε παράθυρο ή διάλογο των διεργασιών με αυτό το όνομα, όπως ο χρήστης. false: δεν υπάρχει ακόμα.
+const press = (processName, label) => ps(`Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$ids = @(Get-Process ${processName} -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+$match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${label}')
+foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+  if ($ids -notcontains $w.Current.ProcessId) { continue }
+  $button = $w.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $match)
+  if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; break }
+}`) === 'pressed';
 function installedExe() {
   const programs = path.join(process.env.LOCALAPPDATA, 'Programs');
   for (const d of fs.existsSync(programs) ? fs.readdirSync(programs) : []) {
@@ -125,16 +141,61 @@ async function install(old) {
   await until(() => installedVersion() === old.version, 120000, 'εγκατάσταση της ' + old.version);
 }
 
+// Ανοίγει το εγκατεστημένο πρόγραμμα με τον φάκελο δεδομένων του σεναρίου, όπως ένα διπλό κλικ.
+function open() {
+  const exe = installedExe();
+  if (!exe) return;
+  const child = spawn(exe, flags(), { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
+}
+const writeMark = (page) => page(`window.katastixoNative.set('fields', 'e2e', { name: '${MARK}', crop: 'olive' })`);
+
 // Εγκαθιστά την παλιά έκδοση από την αρχή, την ανοίγει με δικό της φάκελο δεδομένων και γράφει μια εγγραφή.
 async function startOld(old, server, hold) {
   await install(old);
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'update-e2e-'));
   server.offline = false;
   server.hold = hold;
-  spawn(installedExe(), flags(), { detached: true, stdio: 'ignore' }).unref();
+  open();
   const page = await devtools();
-  await page(`window.katastixoNative.set('fields', 'e2e', { name: '${MARK}', crop: 'olive' })`);
+  await writeMark(page);
   return page;
+}
+// Η πραγματική δημοσιευμένη έκδοση, με τον δικό της updater στραμμένο στον τοπικό server.
+async function startPublished(published, fresh, server) {
+  await install(published);
+  fs.writeFileSync(path.join(path.dirname(installedExe()), 'resources', 'app-update.yml'),
+    `provider: generic\nurl: http://127.0.0.1:${PORT}/\nupdaterCacheDirName: agrologio-updater\n`);
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'update-e2e-'));
+  // Στην πρώτη εκκίνηση η 0.13.1 αφήνει ανοιχτό ένα κρυφό παράθυρο: ανοίγει μία φορά χωρίς διαδίκτυο και κλείνει με το ζόρι.
+  server.offline = true;
+  server.hold = false;
+  open();
+  await devtools();
+  await sleep(5000);
+  killApp();
+  server.offline = false;
+  open();
+  const page = await devtools();
+  await writeMark(page);
+  await until(() => appLog().includes(`New version ${fresh.version} has been downloaded`), 180000, 'λήψη από τη δημοσιευμένη');
+  return page;
+}
+// Πριν από την 0.14.0 το μήνυμα ήταν διάλογος των Windows· από εκεί και πέρα είναι μέσα στη σελίδα.
+const asksWithDialog = (published) => published.version.localeCompare('0.14.0', undefined, { numeric: true }) < 0;
+// Η νέα έκδοση ανοίγει τα στοιχεία που έγραψε η προηγούμενη.
+async function opensWithData(server) {
+  killApp();
+  server.offline = true;
+  open();
+  const page = await devtools();
+  const row = await page(`window.katastixoNative.get('fields', 'e2e').then((r) => JSON.stringify(r))`);
+  assert.ok(String(row).includes(MARK), 'η νέα έκδοση δεν δείχνει τα στοιχεία: ' + row);
+  killApp();
+}
+async function waitInstalled(fresh) {
+  await until(() => installedVersion() === fresh.version && installers() === 0, 300000, 'έκδοση ' + fresh.version);
 }
 // Κλείσιμο όπως το κάνει ο χρήστης (Χ, Alt+F4): WM_CLOSE στο παράθυρο. Το window.close() από τη σελίδα
 // καταστρέφει το παράθυρο χωρίς να περάσει από τον έλεγχο της ενημέρωσης, και η σελίδα δεν το καλεί ποτέ.
@@ -187,17 +248,68 @@ const scenarios = {
     await updated(fresh);
     await until(() => running() > 0, 90000, 'το πρόγραμμα να ξανανοίξει');
   },
+  async '«Ακύρωση» μετά το «Εγκατάσταση τώρα»'(old, fresh, server) {
+    const page = await startOld(old, server, true);
+    await until(async () => (await banner(page)).includes('Κατεβαίνει'), 120000, 'μήνυμα λήψης');
+    await later(page, "document.querySelector('#updNow').click()");
+    await until(() => windowLog().includes('phase download'), 60000, 'παράθυρο κατά τη λήψη');
+    await until(() => press('powershell', 'Ακύρωση'), 60000, 'το κουμπί «Ακύρωση»');
+    await until(() => shownWindows() > 0, 60000, 'να ξαναφανεί το πρόγραμμα');
+    assert.ok((await banner(page)).includes(fresh.version), 'χάθηκε το μήνυμα της νέας έκδοσης');
+    assert.strictEqual(installedVersion(), old.version);
+  },
+  async 'άνοιγμα την ώρα της εγκατάστασης'(old, fresh, server) {
+    await startOld(old, server, false);
+    await until(() => appLog().includes('update downloaded ' + fresh.version), 180000, 'λήψη');
+    const marker = path.join(dataDir, 'update-window', 'installing.json');
+    closeLikeUser();
+    await until(() => fs.existsSync(marker) && running() === 0, 60000, 'να κλείσει το πρόγραμμα για την εγκατάσταση');
+    const noticed = () => appLog().includes('opened during an install');
+    for (let tries = 0; tries < 5 && !noticed(); tries++) {
+      open();
+      for (let i = 0; i < 20 && !noticed(); i++) await sleep(500);
+    }
+    assert.ok(noticed(), 'το άνοιγμα την ώρα της εγκατάστασης δεν καταγράφηκε');
+    await updated(fresh);
+    // Το πρόγραμμα ανοίγει μόνο του, αν και το κλείσιμο δεν ζητούσε επανεκκίνηση.
+    await until(() => running() > 0, 90000, 'το πρόγραμμα να ανοίξει μετά την εγκατάσταση');
+  },
 };
 
-async function run(oldDir, newDir) {
+// Η αναβάθμιση όσων έχουν σήμερα το πρόγραμμα: ο κώδικας ενημέρωσης είναι ο δικός τους, όχι αυτού του PR.
+const publishedScenarios = {
+  async 'από τη δημοσιευμένη: «Αργότερα» και κλείσιμο'(published, fresh, server) {
+    const page = await startPublished(published, fresh, server);
+    if (asksWithDialog(published)) await until(() => press('Agrologio', 'Αργότερα'), 120000, 'ο διάλογος της δημοσιευμένης');
+    else await page(`document.querySelector('#updLater').click()`);
+    await sleep(3000);
+    assert.strictEqual(installedVersion(), published.version, 'η εγκατάσταση ξεκίνησε πριν κλείσει το πρόγραμμα');
+    closeLikeUser();
+    await waitInstalled(fresh);
+    await opensWithData(server);
+  },
+  async 'από τη δημοσιευμένη: «Επανεκκίνηση τώρα»'(published, fresh, server) {
+    const page = await startPublished(published, fresh, server);
+    if (asksWithDialog(published)) await until(() => press('Agrologio', 'Επανεκκίνηση τώρα'), 120000, 'ο διάλογος της δημοσιευμένης');
+    else await later(page, "document.querySelector('#updNow').click()");
+    await waitInstalled(fresh);
+    await until(() => running() > 0, 90000, 'το πρόγραμμα να ξανανοίξει');
+    await opensWithData(server);
+  },
+};
+
+async function run(oldDir, newDir, publishedDir) {
   assert.strictEqual(process.platform, 'win32', 'τρέχει μόνο σε Windows');
   const old = installerIn(oldDir), fresh = installerIn(newDir);
+  const published = publishedDir ? installerIn(publishedDir) : null;
   assert.notStrictEqual(old.version, fresh.version);
   const server = await serve(path.resolve(newDir));
+  const all = [...Object.entries(scenarios).map(([name, s]) => [name, s, old]),
+    ...(published ? Object.entries(publishedScenarios).map(([name, s]) => [name, s, published]) : [])];
   try {
-    for (const [name, scenario] of Object.entries(scenarios)) {
-      console.log(`— ${name} (${old.version} → ${fresh.version})`);
-      await scenario(old, fresh, server);
+    for (const [name, scenario, from] of all) {
+      console.log(`— ${name} (${from.version} → ${fresh.version})`);
+      await scenario(from, fresh, server);
       console.log('  εντάξει');
     }
   } catch (e) {
@@ -214,8 +326,8 @@ async function run(oldDir, newDir) {
   }
 }
 
-const [command, a, b] = process.argv.slice(2);
+const [command, a, b, c] = process.argv.slice(2);
 if (command === 'prepare') prepare(a);
-else if (command === 'run') run(a, b).then(() => process.exit(process.exitCode || 0), (e) => { console.error(e); process.exit(1); });
+else if (command === 'run') run(a, b, c).then(() => process.exit(process.exitCode || 0), (e) => { console.error(e); process.exit(1); });
 else if (command === 'first-run') firstRun(path.resolve(a)).then(() => { console.log('first run ok'); process.exit(0); }, (e) => { console.error('first run failed:', e.message); console.error(appLog()); process.exit(1); });
-else { console.error('χρήση: node tests/update-e2e.js prepare <έκδοση> | run <παλιά> <νέα> | first-run <πρόγραμμα>'); process.exit(2); }
+else { console.error('χρήση: node tests/update-e2e.js prepare <έκδοση> | run <παλιά> <νέα> [<δημοσιευμένη>] | first-run <πρόγραμμα>'); process.exit(2); }

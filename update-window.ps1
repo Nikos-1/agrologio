@@ -213,6 +213,7 @@ function Watch-Installer {
   if (-not $script:installer.HasExited) { Hold-Marker $script:install; return }
   $result = $script:installer.ExitCode
   $script:installer = $null
+  if (Test-Path -LiteralPath $reopenFile) { $script:reopen = $true }   # άνοιγμα την τελευταία στιγμή
   # Το σημάδι φεύγει πριν ανοίξουμε οτιδήποτε: αλλιώς η παλιά έκδοση θα ξαναέκανε στην άκρη.
   Remove-Marker
   if ($result -ne 0) { Write-Log "install failed $result"; Fail-Install ($script:reopen -or [bool]$script:install.relaunch); return }

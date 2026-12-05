@@ -42,7 +42,8 @@ jobs:
           Write-Host 'Το πρόγραμμα άνοιξε κανονικά.'
   update-e2e:
     # Πραγματική ενημέρωση: χτίζει την τωρινή έκδοση και μια «99.0.0», εγκαθιστά την πρώτη και την ενημερώνει
-    # με τους τρεις δρόμους του χρήστη. Οι αλλαγές στο package.json μένουν μόνο στο μηχάνημα του ελέγχου.
+    # με τους δρόμους του χρήστη. Αναβαθμίζει και την τελευταία δημοσιευμένη έκδοση, αυτή που έχουν σήμερα οι χρήστες.
+    # Οι αλλαγές στο package.json μένουν μόνο στο μηχάνημα του ελέγχου.
     runs-on: windows-2025
     timeout-minutes: 40
     steps:
@@ -63,5 +64,10 @@ jobs:
           mv dist dist-old
           node tests/update-e2e.js prepare 99.0.0
           npx electron-builder --win nsis --x64 --publish never
+      - name: Λήψη της τελευταίας δημοσιευμένης έκδοσης
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Agrologio-Setup-*.exe' --dir dist-published
       - name: Ενημέρωση από την παλιά στη νέα
-        run: node tests/update-e2e.js run dist-old dist
+        run: node tests/update-e2e.js run dist-old dist dist-published
