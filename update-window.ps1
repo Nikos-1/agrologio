@@ -1,9 +1,10 @@
 # Το παράθυρο «Γίνεται ενημέρωση». Το ανοίγει το update-helper.js. Διαβάζει την κατάσταση από
 # αρχείο και, αφού κλείσει η εφαρμογή, τρέχει τον εγκαταστάτη. Windows PowerShell 5.1.
-# Κωδικός εξόδου: 10 = ο χρήστης διάλεξε κλείσιμο χωρίς ενημέρωση, 2 = απέτυχε ο εγκαταστάτης.
+# Κωδικός εξόδου: 10 = ο χρήστης διάλεξε «Κλείσιμο χωρίς ενημέρωση» ή «Ακύρωση», 2 = απέτυχε ο εγκαταστάτης.
 param(
   [switch]$Launch,
   [string]$AppName,
+  [string]$AppPath,
   [string]$StatusFile,
   [string]$ShownFile,
   [string]$LogFile,
@@ -25,6 +26,7 @@ if ($Launch) {
   $info.FileName = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
   $list = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-AppName', $AppName,
     '-StatusFile', $StatusFile, '-ShownFile', $ShownFile, '-LogFile', $LogFile, '-AppPid', "$AppPid")
+  if ($AppPath) { $list += @('-AppPath', $AppPath) }
   $info.Arguments = ($list | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
   $info.UseShellExecute = $false
   $info.CreateNoWindow = $true
@@ -57,12 +59,31 @@ function Test-App {
   try { return (-not $app.HasExited) } catch { return $false }
 }
 
+# «installing.json»: όσο το ανανεώνουμε, μια παλιά έκδοση που ανοίγει κάνει στην άκρη και αφήνει το «reopen»
+# (δες openedDuringInstall στο update-helper.js).
+$markerFile = Join-Path (Split-Path -Parent $StatusFile) 'installing.json'
+$reopenFile = Join-Path (Split-Path -Parent $StatusFile) 'reopen'
+
+# Nonzero GetSystemMetrics(SM_SHUTTINGDOWN): τα Windows τερματίζουν ή ο χρήστης αποσυνδέεται.
+function Test-ShuttingDown {
+  try {
+    if (-not ('UpdateWindow.Native' -as [type])) {
+      Add-Type -Namespace UpdateWindow -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);'
+    }
+    return ([UpdateWindow.Native]::GetSystemMetrics(0x2000) -ne 0)
+  } catch { Write-Log "shutdown check failed $($_.Exception.Message)"; return $false }
+}
+
 $downloadFailed = 'Δεν κατέβηκε η ενημέρωση. Θα ξαναδοκιμάσω την επόμενη φορά.'
 $installFailed = 'Η ενημέρωση δεν ολοκληρώθηκε. Θα ξαναδοκιμάσω την επόμενη φορά.'
 $script:screen = ''          # download, install ή error
 $script:code = 0
 $script:closing = $false
 $script:installer = $null
+$script:install = $null      # η κατάσταση με την οποία ξεκίνησε ο εγκαταστάτης
+$script:reopen = $false      # ο χρήστης άνοιξε το πρόγραμμα όσο γινόταν η εγκατάσταση
+$script:shutdown = $false    # τα Windows ζήτησαν να κλείσουμε: κανένας εγκαταστάτης από εδώ και πέρα
+$script:marked = $false      # υπάρχει το δικό μας «installing.json»
 $script:waitingSince = $null
 
 [System.Windows.Forms.Application]::EnableVisualStyles()
@@ -104,18 +125,23 @@ function Get-Note($status) {
   return 'Η εφαρμογή θα κλείσει μόλις τελειώσει η ενημέρωση.'
 }
 function Show-Download($status) {
-  if ($script:screen -ne 'download') { Write-Log 'phase download'; $script:screen = 'download'; Set-Button 'Κλείσιμο χωρίς ενημέρωση' }
+  if ($script:screen -ne 'download') {
+    Write-Log 'phase download'; $script:screen = 'download'
+    # Μετά το «Εγκατάσταση τώρα» το ίδιο κουμπί σας γυρίζει στο πρόγραμμα.
+    if ($status.relaunch) { Set-Button 'Ακύρωση' } else { Set-Button 'Κλείσιμο χωρίς ενημέρωση' }
+  }
   $percent = [Math]::Max(0, [Math]::Min(100, [int]$status.percent))
   $main.Text = "Νέα έκδοση $($status.version) · Λήψη $percent%"
   $note.Text = Get-Note $status
   $bar.Value = $percent
 }
 function Show-Install($status) {
+  # Η σημείωση αλλάζει αν ο χρήστης ξανανοίξει το πρόγραμμα όσο το παράθυρο το περιμένει να κλείσει.
+  $note.Text = Get-Note $status
   if ($script:screen -eq 'install') { return }
   Write-Log 'phase install'
   $script:screen = 'install'
   $main.Text = "Νέα έκδοση $($status.version) · Γίνεται εγκατάσταση…"
-  $note.Text = Get-Note $status
   $bar.Style = 'Marquee'
   Set-Button ''
 }
@@ -135,27 +161,70 @@ function Close-Window([int]$code) {
   $form.Close()
 }
 
+# Το σημάδι μπαίνει πριν καν κλείσει η εφαρμογή, ώστε να μη μένει κενό ως την εκκίνηση του εγκαταστάτη.
+function Hold-Marker($status) {
+  try {
+    if ($script:marked) { [IO.File]::SetLastWriteTimeUtc($markerFile, [DateTime]::UtcNow); return }
+    Remove-Item -LiteralPath $reopenFile -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText($markerFile, (ConvertTo-Json @{ version = [string]$status.version }))
+    $script:marked = $true
+  } catch { Write-Log "error $($_.Exception.Message)" }
+}
+function Remove-Marker {
+  Remove-Item -LiteralPath $markerFile, $reopenFile -Force -ErrorAction SilentlyContinue
+  $script:marked = $false
+}
+function Start-App {
+  try { Start-Process -FilePath $AppPath; Write-Log 'program opened again'; return $true }
+  catch { Write-Log "program not opened $($_.Exception.Message)"; return $false }
+}
+# Μετά το «Εγκατάσταση τώρα», ή αν ο χρήστης το άνοιξε στο μεταξύ, το πρόγραμμα ξανανοίγει και όταν αποτύχουμε.
+function Fail-Install([bool]$open) {
+  Show-Failure $installFailed 2
+  if (-not $open -or (Test-App) -or (Test-ShuttingDown)) { return }
+  if (Start-App) { $main.Text = "$installFailed Το πρόγραμμα ανοίγει ξανά." }
+  else { $main.Text = "$installFailed Αν το πρόγραμμα δεν ανοίγει από τη συντόμευση, εγκαταστήστε το ξανά." }
+}
+
 # Χωρίς -Wait: αυτό θα περίμενε και την εφαρμογή που ο εγκαταστάτης ξανανοίγει.
 function Start-Installer($status) {
+  if (Test-ShuttingDown) { Write-Log 'shutdown, not installing'; Close-Window 0; return }
+  $script:install = $status
   try {
     $arguments = (@($status.args) | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
     $script:installer = Start-Process -FilePath $status.installer -ArgumentList $arguments -PassThru
     $null = $script:installer.Handle   # χωρίς αυτό το ExitCode μένει κενό
   } catch {
     Write-Log "install failed $($_.Exception.Message)"
-    Show-Failure $installFailed 2
+    $asked = Test-Path -LiteralPath $reopenFile
+    Remove-Marker
+    Fail-Install ($asked -or [bool]$status.relaunch)
   }
 }
 
-function Step-Window {
-  if ($script:installer) {
-    if (-not $script:installer.HasExited) { return }
-    $result = $script:installer.ExitCode
-    $script:installer = $null
-    if ($result -eq 0) { Write-Log 'installed'; Close-Window 0 }
-    else { Write-Log "install failed $result"; Show-Failure $installFailed 2 }
-    return
+# Όσο τρέχει ο εγκαταστάτης: κρατάμε το σημάδι φρέσκο και βλέπουμε αν ο χρήστης άνοιξε το πρόγραμμα.
+function Watch-Installer {
+  if (-not $script:reopen -and (Test-Path -LiteralPath $reopenFile)) {
+    $script:reopen = $true
+    Write-Log 'opened by the user during the install'
+    $note.Text = 'Η εφαρμογή θα ανοίξει ξανά μόλις τελειώσει η ενημέρωση.'
+    $form.Activate()
   }
+  if (-not $script:installer.HasExited) { Hold-Marker $script:install; return }
+  $result = $script:installer.ExitCode
+  $script:installer = $null
+  # Το σημάδι φεύγει πριν ανοίξουμε οτιδήποτε: αλλιώς η παλιά έκδοση θα ξαναέκανε στην άκρη.
+  Remove-Marker
+  if ($result -ne 0) { Write-Log "install failed $result"; Fail-Install ($script:reopen -or [bool]$script:install.relaunch); return }
+  # Με «--force-run» το ανοίγει ο ίδιος ο εγκαταστάτης.
+  if ($script:reopen -and @($script:install.args) -notcontains '--force-run') { $null = Start-App }
+  Write-Log 'installed'
+  Close-Window 0
+}
+
+function Step-Window {
+  if ($script:installer) { Watch-Installer; return }
+  if ($script:shutdown) { Close-Window 0; return }
   # Πρώτα αν ζει η εφαρμογή και μετά η κατάσταση: ό,τι έγραψε πριν κλείσει θα το δούμε.
   $alive = Test-App
   $status = Read-Status
@@ -173,6 +242,7 @@ function Step-Window {
     if (-not $alive) { Write-Log 'install failed no installer'; Show-Failure $installFailed 2 }
     return
   }
+  Hold-Marker $status
   # Ο εγκαταστάτης ξεκινά αφού κλείσει η εφαρμογή. Αν εκείνη κολλήσει, μετά από ένα λεπτό την κλείνει ο ίδιος.
   if ($null -eq $script:waitingSince) { $script:waitingSince = Get-Date }
   if (-not $alive -or ((Get-Date) - $script:waitingSince).TotalSeconds -gt 60) { Start-Installer $status }
@@ -191,7 +261,13 @@ $timer.Add_Tick({ try { Step-Window } catch { Write-Log "error $($_.Exception.Me
 $button.Add_Click({ if ($script:screen -eq 'download') { Close-Window 10 } else { Close-Window $script:code } })
 $form.Add_FormClosing({
   param($source, $e)
-  if ($script:closing -or $e.CloseReason -eq [System.Windows.Forms.CloseReason]::WindowsShutDown) { return }
+  if ($script:closing) { return }
+  if ($e.CloseReason -eq [System.Windows.Forms.CloseReason]::WindowsShutDown) {
+    # Τα Windows ρωτούν ή τερματίζουν: δεν τους εμποδίζουμε και δεν ξεκινάμε πια εγκαταστάτη.
+    if (-not $script:installer) { Write-Log 'shutdown, not installing' }
+    $script:shutdown = $true
+    return
+  }
   if ($script:screen -eq 'download') { $script:code = 10 }
   elseif ($script:screen -eq 'install') { $e.Cancel = $true }   # η εγκατάσταση δεν διακόπτεται
 })
@@ -204,5 +280,6 @@ $form.Add_Shown({
 
 [void]$form.ShowDialog()
 $timer.Stop()
+if ($script:marked) { Remove-Marker }
 Remove-Item -LiteralPath $StatusFile, $ShownFile -Force -ErrorAction SilentlyContinue
 exit $script:code

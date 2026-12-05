@@ -76,7 +76,7 @@ function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSourc
     // Όχι «detached»: χωρίς κονσόλα το PowerShell κλείνει αμέσως (nodejs/node#51018). Αυτό το πρώτο
     // PowerShell ξεκινά με -Launch το παράθυρο σε δική του διεργασία, που μένει όταν κλείσει η εφαρμογή.
     child = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Launch',
-      '-AppName', appName, '-AppPath', appPath, '-StatusFile', statusFile, '-ShownFile', shownFile,
+      '-AppName', appName, ...(appPath ? ['-AppPath', appPath] : []), '-StatusFile', statusFile, '-ShownFile', shownFile,
       '-LogFile', path.join(dir, LOG), '-AppPid', String(pid)], { stdio: 'ignore', windowsHide: true });
   } catch (e) { log('update window did not start', e.message); return noWindow(); }
 
