@@ -27,6 +27,8 @@ jobs:
         run: node --test tests/xlsx-export.test.js
       - name: Έλεγχος σελίδας
         run: node .claude/hooks/check-page.js --all
+      - name: Μήνυμα ενημέρωσης μέσα στη σελίδα
+        run: npx electron tests/page-update.electron.js
       - run: npx electron-builder --win nsis --x64 --publish never
       - name: Δοκιμή ότι το πρόγραμμα ανοίγει
         shell: pwsh
