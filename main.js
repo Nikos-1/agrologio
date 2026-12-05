@@ -6,7 +6,7 @@ const fs = require('fs');
 const initSqlJs = require('sql.js/dist/sql-wasm.js');
 const { autoUpdater } = require('electron-updater');
 const { createUpdateFlow } = require('./update-flow');
-const { openUpdateWindow, openedDuringInstall } = require('./update-helper');
+const { openUpdateWindow, openedDuringInstall, reopenArgs } = require('./update-helper');
 
 // Greek locale for the whole program (date fields DD/MM/YYYY, numbers with comma)
 app.commandLine.appendSwitch('lang', 'el');
@@ -448,7 +448,7 @@ function setupUpdates(win) {
   try { scriptSource = fs.readFileSync(path.join(__dirname, 'update-window.ps1'), 'utf8'); } catch (e) { log('update window script', e.message); }
   flow = createUpdateFlow({
     updater: autoUpdater,
-    openWindow: status => openUpdateWindow(status, { appName: 'Αγρολόγιο', appPath: process.execPath, dir: updateDir(), pid: process.pid, scriptSource, log }),
+    openWindow: status => openUpdateWindow(status, { appName: 'Αγρολόγιο', appPath: process.execPath, appArgs: reopenArgs(process.argv), dir: updateDir(), pid: process.pid, scriptSource, log }),
     ui: {
       notify: s => { if (!win.isDestroyed()) win.webContents.send('update:state', s); },
       hideApp: () => win.hide(),
@@ -510,7 +510,8 @@ app.on('web-contents-created', (_e, wc) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 // Opened while an update is being installed: step aside at once, the update window opens the program when the install ends.
-else if (app.isPackaged && !SMOKE && openedDuringInstall(updateDir(), app.getVersion())) { log('opened during an install: it will open when the install ends'); app.quit(); }
+// Only the installer's own start of the new version goes through (it passes --updated).
+else if (app.isPackaged && !SMOKE && openedDuringInstall(updateDir(), app.getVersion(), { byInstaller: process.argv.includes('--updated') })) { log('opened during an install: it will open when the install ends'); app.quit(); }
 else {
   // Opened again while an update was running: the program comes back, now or when the install ends.
   app.on('second-instance', () => { if (flow?.reopen()) return; const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });

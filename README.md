@@ -19,6 +19,8 @@
 - `main.js`, `preload.js`, `shim.js`: Electron, βάση SQLite (sql.js) και αυτόματες ενημερώσεις (electron-updater).
 - `update-flow.js` (πότε εγκαθίσταται μια ενημέρωση), `update-helper.js` και `update-window.ps1` (το παράθυρο «Γίνεται ενημέρωση»). Δοκιμές: `node --test tests/update-flow.test.js tests/update-helper.test.js tests/update-window.win.test.js`.
 
+Χρειάζεται Node 22.12 ή νεότερο. Το `.npmrc` ζητά από το npm να μην εγκαθιστά τα προαιρετικά «peer» πακέτα (ο στόχος Squirrel του electron-builder δεν χρησιμοποιείται).
+
 ```
 npm install
 npm start          # δοκιμή

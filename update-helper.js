@@ -27,18 +27,22 @@ function tidy(dir) {
   } catch {}
 }
 
-// true: αυτή τη στιγμή εγκαθίσταται άλλη έκδοση. Αφήνουμε στο παράθυρο σημείωμα να ανοίξει το πρόγραμμα όταν τελειώσει.
-// Η νέα έκδοση περνά κανονικά (την ανοίγει και ο ίδιος ο εγκαταστάτης), όπως και ένα ξεχασμένο σημάδι.
-function openedDuringInstall(dir, version, now = Date.now()) {
+// true: αυτή τη στιγμή γίνεται εγκατάσταση. Αφήνουμε στο παράθυρο σημείωμα να ανοίξει το πρόγραμμα όταν τελειώσει.
+// Περνά μόνο η νέα έκδοση όταν την ανοίγει ο ίδιος ο εγκαταστάτης («byInstaller»). Ένα ξεχασμένο σημάδι δεν μετράει.
+function openedDuringInstall(dir, version, { byInstaller = false, now = Date.now() } = {}) {
   try {
     const marker = path.join(dir, MARKER);
     if (Math.abs(now - fs.statSync(marker).mtimeMs) > MARKER_FRESH_MS) return false;
     const installing = JSON.parse(fs.readFileSync(marker, 'utf8').replace(/^\ufeff/, '')).version;
-    if (typeof installing !== 'string' || installing === version) return false;
+    if (typeof installing !== 'string' || (installing === version && byInstaller)) return false;
     fs.writeFileSync(path.join(dir, REOPEN), '');
     return true;
   } catch { return false; }
 }
+
+// Οι διακόπτες με τους οποίους άνοιξε το πρόγραμμα (π.χ. --user-data-dir), για να ξανανοίξει με τους ίδιους.
+// Το «--updated» το βάζει ο εγκαταστάτης για τη δική του εκκίνηση και το «--smoke-test» ανήκει στους ελέγχους.
+const reopenArgs = (argv) => argv.slice(1).filter((a) => a.startsWith('--') && a !== '--updated' && a !== '--smoke-test');
 
 // Σε προσωρινό αρχείο και μετά μετονομασία, ώστε το παράθυρο να μη διαβάζει ποτέ μισή κατάσταση.
 // Όσο το διαβάζει (ή το κρατά το antivirus) η μετονομασία αποτυγχάνει για λίγο: ξαναδοκιμή.
@@ -58,8 +62,9 @@ const noWindow = () => ({ shown: Promise.resolve(false), closed: Promise.resolve
 
 // Επιστρέφει { shown, closed, send(status) }. «shown» false = δεν υπάρχει παράθυρο.
 // Σε πολύ αργό υπολογιστή το PowerShell αργεί: το περιμένουμε 30 δευτερόλεπτα και γράφουμε στο log πόσο έκανε.
-function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSource, spawn = require('node:child_process').spawn, platform = process.platform, log = () => {}, timeoutMs = 30000 }) {
+function openUpdateWindow(status, { appName, appPath = '', appArgs = [], dir, pid, scriptSource, spawn = require('node:child_process').spawn, platform = process.platform, log = () => {}, timeoutMs = 30000 }) {
   if (platform !== 'win32') return noWindow();
+  const full = (s) => appArgs.length ? { ...s, appArgs } : s;
   const id = `${Date.now()}-${++opened}`;
   const script = path.join(dir, 'update-window.ps1');
   const statusFile = path.join(dir, `status-${id}.json`);
@@ -71,7 +76,7 @@ function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSourc
     tidy(dir);
     // Με BOM: αλλιώς το Windows PowerShell 5.1 διαβάζει λάθος τα ελληνικά του script.
     fs.writeFileSync(script, '\ufeff' + scriptSource.replace(/^\ufeff/, ''));
-    writeStatus(statusFile, status);
+    writeStatus(statusFile, full(status));
     const exe = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     // Όχι «detached»: χωρίς κονσόλα το PowerShell κλείνει αμέσως (nodejs/node#51018). Αυτό το πρώτο
     // PowerShell ξεκινά με -Launch το παράθυρο σε δική του διεργασία, που μένει όταν κλείσει η εφαρμογή.
@@ -93,7 +98,7 @@ function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSourc
     const limit = setTimeout(() => {
       // Ένα παράθυρο που θα εμφανιστεί αργά πρέπει να φύγει: η εφαρμογή πήρε ήδη τον άλλο δρόμο.
       abandoned = true;
-      try { writeStatus(statusFile, { ...status, phase: 'cancelled' }); } catch {}
+      try { writeStatus(statusFile, full({ ...status, phase: 'cancelled' })); } catch {}
       child.kill(); done(false, 'not shown');
     }, timeoutMs);
     const ended = () => done(fs.existsSync(shownFile), 'ended before it was shown,');
@@ -105,7 +110,7 @@ function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSourc
     child.once('exit', (code) => resolve(code === 10 ? 'cancel' : 'exit'));
   });
   child.unref();
-  return { shown, closed, send(next) { if (!abandoned) writeStatus(statusFile, next); } };
+  return { shown, closed, send(next) { if (!abandoned) writeStatus(statusFile, full(next)); } };
 }
 
-module.exports = { openUpdateWindow, openedDuringInstall };
+module.exports = { openUpdateWindow, openedDuringInstall, reopenArgs };

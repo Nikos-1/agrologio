@@ -95,6 +95,7 @@ $script:shutdown = $false    # τα Windows ζήτησαν να κλείσουμ
 $script:held = $false        # ζητήθηκε τερματισμός όσο έτρεχε ο εγκαταστάτης και τα Windows περιμένουν
 $script:marked = $false      # υπάρχει το δικό μας «installing.json»
 $script:waitingSince = $null
+$script:appArgs = @()        # οι διακόπτες με τους οποίους άνοιξε το πρόγραμμα, για να ξανανοίξει με τους ίδιους
 
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object System.Windows.Forms.Form
@@ -194,8 +195,13 @@ function Unblock-Shutdown {
   if ('UpdateWindow.Native' -as [type]) { [void][UpdateWindow.Native]::ShutdownBlockReasonDestroy($form.Handle) }
 }
 function Start-App {
-  try { Start-Process -FilePath $AppPath; Write-Log 'program opened again'; return $true }
-  catch { Write-Log "program not opened $($_.Exception.Message)"; return $false }
+  try {
+    $start = @{ FilePath = $AppPath }
+    if ($script:appArgs.Count) { $start.ArgumentList = ($script:appArgs | ForEach-Object { ConvertTo-Argument $_ }) -join ' ' }
+    Start-Process @start
+    Write-Log 'program opened again'
+    return $true
+  } catch { Write-Log "program not opened $($_.Exception.Message)"; return $false }
 }
 # Μετά το «Εγκατάσταση τώρα», ή αν ο χρήστης το άνοιξε στο μεταξύ, το πρόγραμμα ξανανοίγει και όταν αποτύχουμε.
 function Fail-Install([bool]$open) {
@@ -257,6 +263,7 @@ function Step-Window {
   $alive = Test-App
   $status = Read-Status
   if ($null -eq $status) { return }
+  if ($null -ne $status.appArgs) { $script:appArgs = @($status.appArgs) }
   if ($status.phase -eq 'cancelled') { Close-Window 0; return }
   if ($script:screen -eq 'error') { return }
   if ($status.phase -eq 'failed' -or ($status.phase -eq 'download' -and -not $alive)) {

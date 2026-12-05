@@ -44,9 +44,9 @@ const started = (dir) => read(path.join(dir, 'started.txt')).includes('started')
 const marker = (dir) => path.join(dir, 'installing.json');
 const fakeApp = () => spawn(process.execPath, ['-e', 'setTimeout(() => {}, 170000)'], { stdio: 'ignore' });
 
-async function withWindow(status, run) {
+async function withWindow(status, run, extra = () => ({})) {
   const dir = folder(), app = fakeApp();
-  const w = openUpdateWindow(status, { appName: 'Αγρολόγιο', appPath: fakeProgram(dir), dir, pid: app.pid, scriptSource: fs.readFileSync(SCRIPT, 'utf8'), timeoutMs: 60000 });
+  const w = openUpdateWindow(status, { appName: 'Αγρολόγιο', appPath: fakeProgram(dir), dir, pid: app.pid, scriptSource: fs.readFileSync(SCRIPT, 'utf8'), timeoutMs: 60000, ...extra(dir) });
   try {
     assert.strictEqual(await w.shown, true, 'το παράθυρο δεν άνοιξε: ' + logOf(dir));
     await run({ w, dir, app });
@@ -224,6 +224,23 @@ test('a failed installer after install now opens the program again', opts, () =>
     assert.strictEqual(await within(w.closed, 3000), 'still open');
   }));
 
+// Εδώ το «πρόγραμμα» είναι το node.exe με ένα script που γράφει ακριβώς όσα πήρε: διαβάζει τη γραμμή
+// εντολής όπως κάθε πραγματικό πρόγραμμα, κάτι που ένα .cmd δεν κάνει σωστά με εισαγωγικά.
+const SWITCHES = ['--user-data-dir=C:\\Temp\\data dir\\', '--remote-debugging-port=9333', '--note=a "b" c'];
+const gotArgs = (dir) => read(path.join(dir, 'got.json'));
+function recordingProgram(dir) {
+  const script = path.join(dir, 'fake app.js');
+  fs.writeFileSync(script, "require('node:fs').writeFileSync(require('node:path').join(__dirname, 'got.json'), JSON.stringify(process.argv.slice(2)));\n");
+  return { appPath: process.execPath, appArgs: [script, ...SWITCHES] };
+}
+test('the program is opened again with the switches it was started with', opts, () =>
+  withWindow({ ...BASE, phase: 'install', relaunch: true }, async ({ w, dir, app }) => {
+    w.send({ ...BASE, relaunch: true, phase: 'install', installer: fakeInstaller(dir, 1), args: ['--updated', '/S', '--force-run'] });
+    app.kill();
+    await until(() => gotArgs(dir).endsWith(']'), 60000, 'να ξανανοίξει με τους διακόπτες: ' + logOf(dir));
+    assert.deepStrictEqual(JSON.parse(gotArgs(dir)), SWITCHES);
+  }, recordingProgram));
+
 test('a failed installer after a plain close does not open the program', opts, () =>
   withWindow({ ...BASE, phase: 'install' }, async ({ w, dir, app }) => {
     w.send({ ...BASE, phase: 'install', installer: fakeInstaller(dir, 1), args: ['--updated', '/S'] });
@@ -239,7 +256,8 @@ for (const code of [0, 1]) {
       w.send({ ...BASE, phase: 'install', installer: fakeInstaller(dir, code, 8), args: ['--updated', '/S'] });
       app.kill();
       await until(() => read(argsFile(dir)).includes('/S'), 60000, 'installer: ' + logOf(dir));
-      assert.strictEqual(openedDuringInstall(dir, BASE.version), false, 'η νέα έκδοση δεν πρέπει να κλείνει');
+      assert.strictEqual(openedDuringInstall(dir, BASE.version, { byInstaller: true }), false, 'η έκδοση που ανοίγει ο εγκαταστάτης δεν πρέπει να κλείνει');
+      assert.strictEqual(openedDuringInstall(dir, BASE.version), true, 'η νέα έκδοση που ανοίγει ο χρήστης πρέπει να περιμένει');
       assert.strictEqual(openedDuringInstall(dir, '0.13.1'), true, 'δεν υπάρχει σημάδι: ' + logOf(dir));
       assert.strictEqual(started(dir), false, 'άνοιξε πριν τελειώσει ο εγκαταστάτης');
       await until(() => started(dir), 60000, 'να ανοίξει μετά την εγκατάσταση: ' + logOf(dir));
