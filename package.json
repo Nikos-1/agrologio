@@ -76,7 +76,7 @@
     "jspdf-autotable": "5.0.9",
     "leaflet": "1.9.4",
     "resedit": "3.1.1",
-    "xlsx": "0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "repository": {
     "type": "git",
