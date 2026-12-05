@@ -15,5 +15,10 @@ contextBridge.exposeInMainWorld('katastixoNative', {
   cloudPick: () => invoke('cloud:pick'),
   info: () => invoke('app:info'),
   systemDark: () => invoke('theme:dark'),
+  updateState: () => invoke('update:get'),
+  onUpdate: cb => ipcRenderer.on('update:state', (_e, state) => cb(state)),
+  updateLater: () => invoke('update:later'),
+  updateShow: () => invoke('update:show'),
+  updateInstall: () => invoke('update:install'),
   onSystemTheme: cb => ipcRenderer.on('theme:changed', (_e, dark) => cb(dark))
 });

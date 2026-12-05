@@ -21,10 +21,14 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      - name: Δοκιμές ενημέρωσης (λογική και παράθυρο)
+        run: node --test tests/update-flow.test.js tests/update-helper.test.js tests/update-window.win.test.js
       - name: Δοκιμή εξαγωγής Excel
         run: node --test tests/xlsx-export.test.js
       - name: Έλεγχος σελίδας
         run: node .claude/hooks/check-page.js --all
+      - name: Μήνυμα ενημέρωσης μέσα στη σελίδα
+        run: npx electron tests/page-update.electron.js
       - run: npx electron-builder --win nsis --x64 --publish never
       - name: Δοκιμή ότι το πρόγραμμα ανοίγει
         shell: pwsh
@@ -36,3 +40,34 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "Το πρόγραμμα δεν άνοιξε σωστά (κωδικός $($p.ExitCode))."; exit 1 }
           if (-not (Test-Path (Join-Path $dir 'katastixo.sqlite'))) { Write-Error 'Δεν δημιουργήθηκε η βάση δεδομένων.'; exit 1 }
           Write-Host 'Το πρόγραμμα άνοιξε κανονικά.'
+  update-e2e:
+    # Πραγματική ενημέρωση: χτίζει την τωρινή έκδοση και μια «99.0.0», εγκαθιστά την πρώτη και την ενημερώνει
+    # με τους δρόμους του χρήστη. Αναβαθμίζει και την τελευταία δημοσιευμένη έκδοση, αυτή που έχουν σήμερα οι χρήστες.
+    # Οι αλλαγές στο package.json μένουν μόνο στο μηχάνημα του ελέγχου.
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: node build-app.js
+      - name: Χτίσιμο παλιάς και νέας έκδοσης
+        shell: bash
+        run: |
+          node tests/update-e2e.js prepare "$(node -p "require('./package.json').version")"
+          npx electron-builder --win nsis --x64 --publish never
+          mv dist dist-old
+          node tests/update-e2e.js prepare 99.0.0
+          npx electron-builder --win nsis --x64 --publish never
+      - name: Λήψη της τελευταίας δημοσιευμένης έκδοσης
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo "$GITHUB_REPOSITORY" --pattern 'Agrologio-Setup-*.exe' --dir dist-published
+      - name: Ενημέρωση από την παλιά στη νέα
+        run: node tests/update-e2e.js run dist-old dist dist-published

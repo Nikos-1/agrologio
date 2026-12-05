@@ -1,7 +1,7 @@
 {
   "name": "agrologio",
   "productName": "Αγρολόγιο",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "Κόστος και έσοδα αγροτικών εργασιών ανά αγροτεμάχιο",
   "author": "Nick",
   "main": "main.js",
@@ -17,6 +17,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "update-flow.js",
+      "update-helper.js",
+      "update-window.ps1",
       "app/**/*",
       "package.json"
     ],
