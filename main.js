@@ -6,7 +6,7 @@ const fs = require('fs');
 const initSqlJs = require('sql.js/dist/sql-wasm.js');
 const { autoUpdater } = require('electron-updater');
 const { createUpdateFlow } = require('./update-flow');
-const { openUpdateWindow } = require('./update-helper');
+const { openUpdateWindow, openedDuringInstall } = require('./update-helper');
 
 // Greek locale for the whole program (date fields DD/MM/YYYY, numbers with comma)
 app.commandLine.appendSwitch('lang', 'el');
@@ -373,27 +373,6 @@ async function restoreFromBackup() {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.reload();
 }
 
-// Theme, text size and the other small page choices lived under file:// until 0.9.0; copy them once to the new app:// page.
-let moving = false;
-async function moveLocalChoices() {
-  const done = db.exec("SELECT value FROM meta WHERE key = 'ls_moved'")[0];
-  if (done || SMOKE) return;
-  moving = true;
-  let w;
-  try {
-    w = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
-    await w.loadFile(path.join(APP_DIR, 'blank.html'));
-    const json = await w.webContents.executeJavaScript("JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('agrologio-'))))");
-    await w.loadURL(APP_ORIGIN + '/blank.html');
-    await w.webContents.executeJavaScript(`(o=>{for(const[k,v]of Object.entries(o))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)})(${json})`);
-  } catch (e) { log('move local choices', e && e.message || e); }
-  // A hidden window left behind would keep the program running after the user closes it.
-  finally { w?.destroy(); }
-  moving = false;
-  db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('ls_moved', datetime('now'))");
-  try { persist(); } catch {}
-}
-
 function lockDownSession() {
   // The program needs no camera, microphone, location or notifications.
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
@@ -440,7 +419,9 @@ function createWindow() {
   // Closing with an update waiting: the update takes the close over and shows its own window (update-flow.js).
   win.on('close', ev => { if (flow?.holdClose()) ev.preventDefault(); });
   // Windows is shutting down or the user is signing out: never start an installer then.
-  for (const e of ['query-session-end', 'session-end']) win.on(e, () => flow?.systemShutdown());
+  // The first event is only Windows asking, and the user may still cancel; the second one is final.
+  win.on('query-session-end', () => flow?.systemShutdown(false));
+  win.on('session-end', () => flow?.systemShutdown(true));
   win.loadURL(APP_ORIGIN + '/index.html');
   return win;
 }
@@ -449,6 +430,7 @@ function createWindow() {
 // The download is automatic; the user chooses when it is installed (the rules are in update-flow.js).
 let manualCheck = false, updateTimer = null, flow = null, mainWindow = null;
 const NO_UPDATE = { status: 'none', version: null, percent: 0, collapsed: false };
+const updateDir = () => path.join(app.getPath('userData'), 'update-window');
 handle('update:get', () => flow ? flow.state() : NO_UPDATE);
 handle('update:later', () => { flow?.later(); });
 handle('update:show', () => { flow?.show(); });
@@ -461,13 +443,12 @@ function setupUpdates(win) {
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.disableWebInstaller = true;
   autoUpdater.logger = { info: m => log('update', m), warn: m => log('update warn', m), error: m => log('update error', m), debug: () => {} };
-  const dir = path.join(app.getPath('userData'), 'update-window');
   let scriptSource = '';
   // Without the script there is simply no window: updates are then installed silently.
   try { scriptSource = fs.readFileSync(path.join(__dirname, 'update-window.ps1'), 'utf8'); } catch (e) { log('update window script', e.message); }
   flow = createUpdateFlow({
     updater: autoUpdater,
-    openWindow: status => openUpdateWindow(status, { appName: 'Αγρολόγιο', dir, pid: process.pid, scriptSource }),
+    openWindow: status => openUpdateWindow(status, { appName: 'Αγρολόγιο', appPath: process.execPath, dir: updateDir(), pid: process.pid, scriptSource, log }),
     ui: {
       notify: s => { if (!win.isDestroyed()) win.webContents.send('update:state', s); },
       hideApp: () => win.hide(),
@@ -528,10 +509,12 @@ app.on('web-contents-created', (_e, wc) => {
 });
 
 if (!app.requestSingleInstanceLock()) app.quit();
+// Opened while an update is being installed: step aside at once, the update window opens the program when the install ends.
+else if (app.isPackaged && !SMOKE && openedDuringInstall(updateDir(), app.getVersion())) { log('opened during an install: it will open when the install ends'); app.quit(); }
 else {
-  // Opened again while the update window was waiting for the download: the program simply comes back.
+  // Opened again while an update was running: the program comes back, now or when the install ends.
   app.on('second-instance', () => { if (flow?.reopen()) return; const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
-  app.whenReady().then(() => { serveApp(); return openDb(); }).then(async ok => { if (ok) { lockDownSession(); await moveLocalChoices(); const win = createWindow(); if (!SMOKE) setupUpdates(win); } }).catch(async err => {
+  app.whenReady().then(() => { serveApp(); return openDb(); }).then(async ok => { if (ok) { lockDownSession(); const win = createWindow(); if (!SMOKE) setupUpdates(win); } }).catch(async err => {
     log('start failed', err && err.stack || err);
     if (SMOKE) { console.error('smoke test failed:', err && err.stack || err); return app.exit(3); }
     // A version that cannot start must still be able to replace itself with a newer one.
@@ -544,5 +527,5 @@ else {
     dialog.showErrorBox('Το Αγρολόγιο δεν μπόρεσε να ξεκινήσει', 'Δοκίμασε να το ανοίξεις ξανά. Αν συνεχίζει, στείλε αυτό το μήνυμα:\n\n' + String(err && err.message || err).slice(0, 300));
     app.quit();
   });
-  app.on('window-all-closed', () => { if (!moving) app.quit(); });
+  app.on('window-all-closed', () => app.quit());
 }
