@@ -69,30 +69,51 @@ function psFile(script) {
   fs.writeFileSync(file, '﻿' + script);
   return spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 60000 }).stdout.trim();
 }
-// Πατά ένα κουμπί σε παράθυρο ή διάλογο των διεργασιών με αυτό το όνομα, όπως ο χρήστης. false: δεν πατήθηκε.
-const press = (processName, label) => psFile(`$ErrorActionPreference = 'Stop'
+// Πατά ένα κουμπί σε παράθυρο ή διάλογο των διεργασιών με αυτό το όνομα, όπως ο χρήστης, και γράφει τι βρήκε.
+// true μόνο αν μετά το πάτημα το κουμπί έφυγε από την οθόνη.
+function press(processName, label) {
+  const out = psFile(`$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [System.Windows.Automation.AutomationElement]
-$ids = @(Get-Process ${processName} -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-$match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${label}')
-foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-  if ($ids -notcontains $w.Current.ProcessId) { continue }
-  $button = $w.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $match)
-  if (-not $button) { continue }
-  $pattern = $null
-  if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
-  else {
-    # Τα κουμπιά του παραθύρου ενημέρωσης δεν δίνουν InvokePattern: ενεργοποίηση του παραθύρου και κλικ στο κουμπί.
-    if (-not $button.Current.NativeWindowHandle) { throw 'button without handle' }
-    $u = Add-Type -Namespace Test -Name Click -PassThru -MemberDefinition @'
+$u = Add-Type -Namespace Test -Name Click -PassThru -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
 '@
-    [void]$u::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle)
+$A = [System.Windows.Automation.AutomationElement]
+$Types = [System.Windows.Automation.ControlType]
+function Find-Named {
+  $ids = @(Get-Process ${processName} -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${label}')
+  foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+    if ($ids -notcontains $w.Current.ProcessId) { continue }
+    foreach ($e in $w.FindAll([System.Windows.Automation.TreeScope]::Subtree, $match)) { $e }
+  }
+}
+$found = @(Find-Named)
+if (-not $found.Count) { return }
+foreach ($e in $found) { "found $($e.Current.ControlType.ProgrammaticName) class=$($e.Current.ClassName) handle=$($e.Current.NativeWindowHandle)" }
+$button = @($found | Where-Object { $_.Current.ControlType -eq $Types::Button }) + $found | Select-Object -First 1
+$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+$window = $button
+while ($window -and $window.Current.ControlType -ne $Types::Window) { $window = $walker.GetParent($window) }
+"window '$($window.Current.Name)' class=$($window.Current.ClassName)"
+# Άλλα κουμπιά δέχονται το «Invoke» της προσβασιμότητας, άλλα μόνο κλικ σε ενεργό παράθυρο.
+$ways = [ordered]@{
+  invoke = { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+  click = {
+    if (-not $button.Current.NativeWindowHandle) { throw 'the button has no window handle' }
+    "activated $($u::SetForegroundWindow([IntPtr]$window.Current.NativeWindowHandle))"
     [void]$u::SendMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
   }
-  'pressed'; break
-}`) === 'pressed';
+}
+foreach ($way in $ways.Keys) {
+  try { & $ways[$way] } catch { "$way error $($_.Exception.Message)"; continue }
+  Start-Sleep -Seconds 3
+  if (-not @(Find-Named).Count) { "pressed with $way"; return }
+  "$way - the button is still there"
+}`);
+  if (out) console.log(`  «${label}»: ${out.replace(/\r?\n/g, ' | ')}`);
+  return /^pressed with /m.test(out);
+}
 function installedExe() {
   const programs = path.join(process.env.LOCALAPPDATA, 'Programs');
   for (const d of fs.existsSync(programs) ? fs.readdirSync(programs) : []) {
