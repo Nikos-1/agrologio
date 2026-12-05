@@ -81,5 +81,8 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/Nikos-1/agrologio.git"
+  },
+  "overrides": {
+    "tar": "8.1.2"
   }
 }
