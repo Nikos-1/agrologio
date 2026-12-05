@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { openUpdateWindow, openedDuringInstall } = require('../update-helper');
+const { openUpdateWindow, openedDuringInstall, reopenArgs } = require('../update-helper');
 
 const SOURCE = "# Γίνεται ενημέρωση\r\nWrite-Host 'ok'\r\n";
 const STATUS = { phase: 'download', version: '0.14.0', percent: 5, relaunch: false };
@@ -185,9 +185,22 @@ test('opened while another version is being installed: leave a note and step asi
   assert.strictEqual(asked(dir), true);
 });
 
-test('the program starts normally when no install of another version is running', () => {
+test('the new version opened by the user while it is still being installed steps aside too', () => {
+  const dir = installing('{"version":"0.14.0"}', 2000);
+  assert.strictEqual(openedDuringInstall(dir, '0.14.0'), true);
+  assert.strictEqual(asked(dir), true);
+});
+
+test('the new version opened by the installer itself starts', () => {
+  const dir = installing('{"version":"0.14.0"}', 2000);
+  assert.strictEqual(openedDuringInstall(dir, '0.14.0', { byInstaller: true }), false);
+  assert.strictEqual(asked(dir), false);
+  // Μια παλιά έκδοση κάνει στην άκρη όποιος κι αν την άνοιξε.
+  assert.strictEqual(openedDuringInstall(dir, '0.13.1', { byInstaller: true }), true);
+});
+
+test('the program starts normally when no install is running', () => {
   for (const [why, dir] of [
-    ['ο ίδιος ο εγκαταστάτης άνοιξε τη νέα έκδοση', installing('{"version":"0.13.1"}')],
     ['ξεχασμένο σημάδι', installing('{"version":"0.14.0"}', 31000)],
     ['ρολόι που γύρισε πίσω', installing('{"version":"0.14.0"}', -3600000)],
     ['χωρίς σημάδι', installing(null)],
@@ -198,4 +211,20 @@ test('the program starts normally when no install of another version is running'
     assert.strictEqual(asked(dir), false, why);
   }
   assert.strictEqual(openedDuringInstall(path.join(os.tmpdir(), 'δεν υπάρχει'), '0.13.1'), false);
+});
+
+test('the switches the program was started with are the ones it is opened again with', () => {
+  assert.deepStrictEqual(reopenArgs([APP, '--updated', '--user-data-dir=C:\\Temp\\data dir', '--remote-debugging-port=9333', 'κάτι.xlsx']),
+    ['--user-data-dir=C:\\Temp\\data dir', '--remote-debugging-port=9333']);
+  assert.deepStrictEqual(reopenArgs([APP]), []);
+  assert.deepStrictEqual(reopenArgs([APP, '--updated', '--smoke-test']), []);
+});
+
+test('every status tells the window with which switches to open the program again', async () => {
+  const appArgs = ['--user-data-dir=C:\\Temp\\data dir'];
+  const t = open({ appArgs });
+  assert.deepStrictEqual(readJson(t.run.arg('-StatusFile')), { ...STATUS, appArgs });
+  t.w.send({ ...STATUS, phase: 'install' });
+  assert.deepStrictEqual(readJson(t.run.arg('-StatusFile')), { ...STATUS, phase: 'install', appArgs });
+  await finish(t);
 });

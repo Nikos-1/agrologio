@@ -224,6 +224,8 @@ async function startPublished(published, fresh, server) {
 }
 // Πριν από την 0.14.0 το μήνυμα ήταν διάλογος των Windows· από εκεί και πέρα είναι μέσα στη σελίδα.
 const asksWithDialog = (published) => published.version.localeCompare('0.14.0', undefined, { numeric: true }) < 0;
+// Η γραμμή εντολής του προγράμματος που τρέχει (όχι των βοηθητικών του διεργασιών).
+const commandLines = () => ps("(Get-CimInstance Win32_Process -Filter 'Name=''Agrologio.exe''' | Where-Object { $_.CommandLine -notlike '*--type=*' }).CommandLine");
 // Η νέα έκδοση ανοίγει τα στοιχεία που έγραψε η προηγούμενη.
 async function opensWithData(server) {
   killApp();
@@ -287,6 +289,8 @@ const scenarios = {
     await later(page, "document.querySelector('#updNow').click()");
     await updated(fresh);
     await until(() => running() > 0, 90000, 'το πρόγραμμα να ξανανοίξει');
+    // Με αυτό το σημάδι η νέα έκδοση καταλαβαίνει ότι την άνοιξε ο εγκαταστάτης και δεν κάνει στην άκρη.
+    await until(() => commandLines().includes('--updated'), 30000, 'ο εγκαταστάτης να ανοίξει το πρόγραμμα με «--updated»: ' + commandLines());
   },
   async '«Ακύρωση» μετά το «Εγκατάσταση τώρα»'(old, fresh, server) {
     const page = await startOld(old, server, true);
@@ -314,6 +318,10 @@ const scenarios = {
     // Το πρόγραμμα ανοίγει μόνο του, αν και το κλείσιμο δεν ζητούσε επανεκκίνηση.
     assert.match(windowLog(), /program opened again/);
     await until(() => running() > 0, 90000, 'το πρόγραμμα να ανοίξει μετά την εγκατάσταση');
+    // Ανοίγει όπως ήταν: με τους ίδιους διακόπτες, άρα στον ίδιο φάκελο δεδομένων.
+    const page = await devtools();
+    const row = await page(`window.katastixoNative.get('fields', 'e2e').then((r) => JSON.stringify(r))`);
+    assert.ok(String(row).includes(MARK), 'το πρόγραμμα άνοιξε σε άλλον φάκελο δεδομένων: ' + row);
   },
 };
 
