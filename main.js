@@ -379,14 +379,16 @@ async function moveLocalChoices() {
   const done = db.exec("SELECT value FROM meta WHERE key = 'ls_moved'")[0];
   if (done || SMOKE) return;
   moving = true;
+  let w;
   try {
-    const w = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    w = new BrowserWindow({ show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
     await w.loadFile(path.join(APP_DIR, 'blank.html'));
     const json = await w.webContents.executeJavaScript("JSON.stringify(Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('agrologio-'))))");
     await w.loadURL(APP_ORIGIN + '/blank.html');
     await w.webContents.executeJavaScript(`(o=>{for(const[k,v]of Object.entries(o))if(localStorage.getItem(k)===null)localStorage.setItem(k,v)})(${json})`);
-    w.destroy();
   } catch (e) { log('move local choices', e && e.message || e); }
+  // A hidden window left behind would keep the program running after the user closes it.
+  finally { w?.destroy(); }
   moving = false;
   db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('ls_moved', datetime('now'))");
   try { persist(); } catch {}

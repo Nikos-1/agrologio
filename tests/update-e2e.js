@@ -1,6 +1,7 @@
 // Πραγματική ενημέρωση από παλιά σε νέα έκδοση σε Windows, με τους πραγματικούς installers.
 //   node tests/update-e2e.js prepare <έκδοση>                    (μόνο στο μηχάνημα του ελέγχου: αλλάζει το package.json)
 //   node tests/update-e2e.js run <φάκελος-παλιάς> <φάκελος-νέας>
+//   node tests/update-e2e.js first-run <πακεταρισμένο-πρόγραμμα>   (μόνο η δοκιμή της πρώτης εκκίνησης, και σε Linux)
 // Η παλιά εγκαθίσταται, η νέα σερβίρεται από αυτό το script και το πρόγραμμα οδηγείται μέσω DevTools.
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -42,7 +43,7 @@ function serve(dir) {
     const name = path.basename(decodeURIComponent(new URL(req.url, 'http://localhost').pathname));
     const file = path.join(dir, name);
     // Χωρίς blockmap ο updater κατεβάζει ολόκληρο το αρχείο.
-    if (!name || name.endsWith('.blockmap') || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    if (server.offline || !name || name.endsWith('.blockmap') || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     const data = fs.readFileSync(file);
     res.writeHead(200, { 'content-length': data.length, 'content-type': 'application/octet-stream' });
     if (!server.hold || !name.endsWith('.exe')) return res.end(data);
@@ -82,7 +83,7 @@ async function devtools() {
   let last = 0;
   const waiting = new Map();
   ws.onmessage = (e) => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); };
-  return (expression) => new Promise((resolve, reject) => {
+  const run = (expression) => new Promise((resolve, reject) => {
     const id = ++last;
     const limit = setTimeout(() => reject(new Error('DevTools: καμία απάντηση')), 20000);
     waiting.set(id, (m) => {
@@ -92,22 +93,45 @@ async function devtools() {
     });
     ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
   });
+  // Ο στόχος δείχνει ήδη τη νέα διεύθυνση όσο το παράθυρο έχει ακόμα το άδειο πρώτο του έγγραφο: περίμενε την ίδια τη σελίδα.
+  await until(() => run(`location.protocol === 'app:' && document.readyState === 'complete' && !!window.katastixoNative`).catch(() => false), 60000, 'να φορτώσει η σελίδα');
+  return run;
 }
 
 let dataDir = '';
 const appLog = () => read(path.join(dataDir, 'agrologio.log'));
 const windowLog = () => read(path.join(dataDir, 'update-window', 'update-window.log'));
 
-// Εγκαθιστά την παλιά έκδοση από την αρχή, την ανοίγει με δικό της φάκελο δεδομένων και γράφει μια εγγραφή.
-async function startOld(old, server, hold) {
+const flags = () => [`--user-data-dir=${dataDir}`, `--remote-debugging-port=${DEBUG}`, '--remote-allow-origins=*', ...(process.platform === 'win32' ? [] : ['--no-sandbox'])];
+
+// Πρώτη εκκίνηση (άδειος φάκελος δεδομένων): το κλείσιμο του παραθύρου κλείνει όντως το πρόγραμμα.
+async function firstRun(exe) {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'update-e2e-'));
+  const child = spawn(exe, flags(), { stdio: 'ignore' });
+  let closed = false;
+  child.on('exit', () => { closed = true; });
+  try {
+    const page = await devtools();
+    await later(page, 'window.close()');
+    await until(() => closed, 30000, 'να κλείσει το πρόγραμμα μετά το κλείσιμο του παραθύρου');
+  } finally { if (!closed) child.kill('SIGKILL'); }
+}
+
+async function install(old) {
   killApp();
   fs.rmSync(path.join(process.env.LOCALAPPDATA, 'agrologio-updater'), { recursive: true, force: true });
   const setup = spawnSync(old.file, ['/S'], { timeout: 240000 });
   assert.strictEqual(setup.status, 0, 'ο installer της παλιάς έκδοσης απέτυχε');
   await until(() => installedVersion() === old.version, 120000, 'εγκατάσταση της ' + old.version);
+}
+
+// Εγκαθιστά την παλιά έκδοση από την αρχή, την ανοίγει με δικό της φάκελο δεδομένων και γράφει μια εγγραφή.
+async function startOld(old, server, hold) {
+  await install(old);
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'update-e2e-'));
+  server.offline = false;
   server.hold = hold;
-  spawn(installedExe(), [`--user-data-dir=${dataDir}`, `--remote-debugging-port=${DEBUG}`, '--remote-allow-origins=*'], { detached: true, stdio: 'ignore' }).unref();
+  spawn(installedExe(), flags(), { detached: true, stdio: 'ignore' }).unref();
   const page = await devtools();
   await page(`window.katastixoNative.set('fields', 'e2e', { name: '${MARK}', crop: 'olive' })`);
   return page;
@@ -127,6 +151,11 @@ async function staysClosed() {
 }
 
 const scenarios = {
+  async 'πρώτη εκκίνηση'(old, fresh, server) {
+    await install(old);
+    server.offline = true;
+    await firstRun(installedExe());
+  },
   async 'κλείσιμο όσο κατεβαίνει'(old, fresh, server) {
     const page = await startOld(old, server, true);
     await until(async () => { const t = await banner(page); return t.includes(fresh.version) && t.includes('Κατεβαίνει'); }, 120000, 'μήνυμα λήψης');
@@ -182,4 +211,5 @@ async function run(oldDir, newDir) {
 const [command, a, b] = process.argv.slice(2);
 if (command === 'prepare') prepare(a);
 else if (command === 'run') run(a, b).then(() => process.exit(process.exitCode || 0), (e) => { console.error(e); process.exit(1); });
-else { console.error('χρήση: node tests/update-e2e.js prepare <έκδοση> | run <παλιά> <νέα>'); process.exit(2); }
+else if (command === 'first-run') firstRun(path.resolve(a)).then(() => { console.log('first run ok'); process.exit(0); }, (e) => { console.error('first run failed:', e.message); console.error(appLog()); process.exit(1); });
+else { console.error('χρήση: node tests/update-e2e.js prepare <έκδοση> | run <παλιά> <νέα> | first-run <πρόγραμμα>'); process.exit(2); }
