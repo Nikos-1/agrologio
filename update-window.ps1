@@ -64,15 +64,24 @@ function Test-App {
 $markerFile = Join-Path (Split-Path -Parent $StatusFile) 'installing.json'
 $reopenFile = Join-Path (Split-Path -Parent $StatusFile) 'reopen'
 
-# Nonzero GetSystemMetrics(SM_SHUTTINGDOWN): τα Windows τερματίζουν ή ο χρήστης αποσυνδέεται.
-function Test-ShuttingDown {
+# Οι κλήσεις των Windows για τον τερματισμό. Μεταγλωττίζονται μόλις φανεί το παράθυρο: όταν έρθει ο τερματισμός
+# μπορεί να είναι αργά για να ξεκινήσει ο μεταγλωττιστής.
+function Initialize-Native {
+  if ('UpdateWindow.Native' -as [type]) { return $true }
   try {
-    if (-not ('UpdateWindow.Native' -as [type])) {
-      Add-Type -Namespace UpdateWindow -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);'
-    }
-    return ([UpdateWindow.Native]::GetSystemMetrics(0x2000) -ne 0)
+    Add-Type -Namespace UpdateWindow -Name Native -MemberDefinition @'
+[DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool ShutdownBlockReasonCreate(IntPtr window, string reason);
+[DllImport("user32.dll")] public static extern bool ShutdownBlockReasonDestroy(IntPtr window);
+[DllImport("kernel32.dll")] public static extern bool SetProcessShutdownParameters(uint level, uint flags);
+'@
+    # Τα Windows ρωτούν πρώτα όσους έχουν ψηλό επίπεδο: το παράθυρο πριν από τον εγκαταστάτη (0x280).
+    Write-Log "shutdown order $([UpdateWindow.Native]::SetProcessShutdownParameters(0x3FF, 0))"
+    return $true
   } catch { Write-Log "shutdown check failed $($_.Exception.Message)"; return $false }
 }
+# Nonzero GetSystemMetrics(SM_SHUTTINGDOWN): τα Windows τερματίζουν ή ο χρήστης αποσυνδέεται.
+function Test-ShuttingDown { return ((Initialize-Native) -and [UpdateWindow.Native]::GetSystemMetrics(0x2000) -ne 0) }
 
 $downloadFailed = 'Δεν κατέβηκε η ενημέρωση. Θα ξαναδοκιμάσω την επόμενη φορά.'
 $installFailed = 'Η ενημέρωση δεν ολοκληρώθηκε. Θα ξαναδοκιμάσω την επόμενη φορά.'
@@ -83,6 +92,7 @@ $script:installer = $null
 $script:install = $null      # η κατάσταση με την οποία ξεκίνησε ο εγκαταστάτης
 $script:reopen = $false      # ο χρήστης άνοιξε το πρόγραμμα όσο γινόταν η εγκατάσταση
 $script:shutdown = $false    # τα Windows ζήτησαν να κλείσουμε: κανένας εγκαταστάτης από εδώ και πέρα
+$script:held = $false        # ζητήθηκε τερματισμός όσο έτρεχε ο εγκαταστάτης και τα Windows περιμένουν
 $script:marked = $false      # υπάρχει το δικό μας «installing.json»
 $script:waitingSince = $null
 
@@ -174,6 +184,15 @@ function Remove-Marker {
   Remove-Item -LiteralPath $markerFile, $reopenFile -Force -ErrorAction SilentlyContinue
   $script:marked = $false
 }
+# Όσο τρέχει ο εγκαταστάτης ο τερματισμός περιμένει: αν τον κόψει στη μέση, μπορεί να μείνετε χωρίς πρόγραμμα.
+# Από την οθόνη των Windows ο χρήστης μπορεί πάντα να τερματίσει ούτως ή άλλως.
+function Block-Shutdown {
+  if (-not (Initialize-Native)) { return }
+  Write-Log "shutdown blocked $([UpdateWindow.Native]::ShutdownBlockReasonCreate($form.Handle, 'Γίνεται ενημέρωση. Περιμένετε να τελειώσει.'))"
+}
+function Unblock-Shutdown {
+  if ('UpdateWindow.Native' -as [type]) { [void][UpdateWindow.Native]::ShutdownBlockReasonDestroy($form.Handle) }
+}
 function Start-App {
   try { Start-Process -FilePath $AppPath; Write-Log 'program opened again'; return $true }
   catch { Write-Log "program not opened $($_.Exception.Message)"; return $false }
@@ -191,11 +210,13 @@ function Start-Installer($status) {
   if (Test-ShuttingDown) { Write-Log 'shutdown, not installing'; Close-Window 0; return }
   $script:install = $status
   try {
+    Block-Shutdown
     $arguments = (@($status.args) | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
     $script:installer = Start-Process -FilePath $status.installer -ArgumentList $arguments -PassThru
     $null = $script:installer.Handle   # χωρίς αυτό το ExitCode μένει κενό
   } catch {
     Write-Log "install failed $($_.Exception.Message)"
+    Unblock-Shutdown
     $asked = Test-Path -LiteralPath $reopenFile
     Remove-Marker
     Fail-Install ($asked -or [bool]$status.relaunch)
@@ -216,6 +237,12 @@ function Watch-Installer {
   if (Test-Path -LiteralPath $reopenFile) { $script:reopen = $true }   # άνοιγμα την τελευταία στιγμή
   # Το σημάδι φεύγει πριν ανοίξουμε οτιδήποτε: αλλιώς η παλιά έκδοση θα ξαναέκανε στην άκρη.
   Remove-Marker
+  Unblock-Shutdown
+  if ($script:held) {
+    # Τα Windows περίμεναν εμάς: φεύγουμε αμέσως, χωρίς μήνυμα και χωρίς να ανοίξουμε τίποτα.
+    if ($result -ne 0) { Write-Log "install failed $result"; Close-Window 2 } else { Write-Log 'installed'; Close-Window 0 }
+    return
+  }
   if ($result -ne 0) { Write-Log "install failed $result"; Fail-Install ($script:reopen -or [bool]$script:install.relaunch); return }
   # Με «--force-run» το ανοίγει ο ίδιος ο εγκαταστάτης.
   if ($script:reopen -and @($script:install.args) -notcontains '--force-run') { $null = Start-App }
@@ -264,8 +291,14 @@ $form.Add_FormClosing({
   param($source, $e)
   if ($script:closing) { return }
   if ($e.CloseReason -eq [System.Windows.Forms.CloseReason]::WindowsShutDown) {
-    # Τα Windows ρωτούν ή τερματίζουν: δεν τους εμποδίζουμε και δεν ξεκινάμε πια εγκαταστάτη.
-    if (-not $script:installer) { Write-Log 'shutdown, not installing' }
+    if ($script:installer) {
+      if (-not $script:held) { Write-Log 'shutdown waits for the installer' }
+      $script:held = $true
+      $e.Cancel = $true
+      return
+    }
+    # Τα Windows ρωτούν πριν ξεκινήσει ο εγκαταστάτης: δεν τους εμποδίζουμε και δεν τον ξεκινάμε πια.
+    Write-Log 'shutdown, not installing'
     $script:shutdown = $true
     return
   }
@@ -276,6 +309,7 @@ $form.Add_Shown({
   try { Step-Window } catch { Write-Log "error $($_.Exception.Message)" }
   try { [IO.File]::WriteAllText($ShownFile, '') } catch { Write-Log "error $($_.Exception.Message)" }
   $form.Activate()
+  $null = Initialize-Native
   if (-not $script:closing) { $timer.Start() }
 })
 
