@@ -67,46 +67,31 @@ $A = [System.Windows.Automation.AutomationElement]
 $window = $A::FromHandle((${FIND} | Select-Object -First 1).MainWindowHandle)
 $match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${name}')
 @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $match)).Count`) === '1';
-// Πατά το κουμπί και γράφει τι είδε. Προσωρινό: δοκιμάζει και άλλους τρόπους, για να φανεί γιατί το
-// αυτόματο πάτημα της δοκιμής από άκρη σε άκρη δεν έκλεισε το παράθυρο.
-function clickButton(dir, name) {
-  const file = path.join(dir, 'click.ps1');
-  fs.writeFileSync(file, '\ufeff' + `Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$u = Add-Type -Namespace Test -Name Win -PassThru -MemberDefinition @'
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
-[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
-'@
-$A = [System.Windows.Automation.AutomationElement]
-function Find-Window { ${FIND} | Select-Object -First 1 }
-$p = Find-Window
-$handle = $p.MainWindowHandle
-$match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${name}')
-$button = $A::FromHandle($handle).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $match)
-$h = [IntPtr]$button.Current.NativeWindowHandle
-"foreground=$($u::GetForegroundWindow()) window=$handle button=$h class=$($button.Current.ClassName)"
-function Try-Way([string]$way, [scriptblock]$do) {
-  if (-not (Find-Window)) { return }
-  try { & $do } catch { "$way error $($_.Exception.Message)" }
-  Start-Sleep -Seconds 5
-  "$way closed=$(-not (Find-Window)) foreground=$($u::GetForegroundWindow())"
-}
-Try-Way 'invoke' { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
-Try-Way 'activate+BM_CLICK' { "activated=$($u::SetForegroundWindow($handle))"; [void]$u::SendMessage($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
-Try-Way 'mouse' { $at = [IntPtr]0x00050005; [void]$u::PostMessage($h, 0x201, [IntPtr]1, $at); Start-Sleep -Milliseconds 100; [void]$u::PostMessage($h, 0x202, [IntPtr]::Zero, $at) }
-`);
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 90000 });
-  return `${r.stdout}\n${r.stderr}`;
-}
-// WM_QUERYENDSESSION στο παράθυρο, όπως όταν τα Windows ρωτούν πριν τερματίσουν.
-function askToEndSession(dir) {
-  const file = path.join(dir, 'ask.ps1');
-  fs.writeFileSync(file, '\ufeff' + `$u = Add-Type -Namespace Test -Name User32 -PassThru -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);'
-${FIND} | ForEach-Object { [void]$u::SendMessage($_.MainWindowHandle, 0x11, [IntPtr]::Zero, [IntPtr]::Zero) }`);
+function psFile(dir, name, script) {
+  const file = path.join(dir, name);
+  fs.writeFileSync(file, '﻿' + script);
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 60000 });
   assert.strictEqual(r.status, 0, r.stderr);
+  return r.stdout.trim();
 }
+const USER32 = `$u = Add-Type -Namespace Test -Name User32 -PassThru -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+'@`;
+// Κλικ σε κουμπί όπως από τον χρήστη: το παράθυρο ενεργοποιείται και το κουμπί πατιέται (BM_CLICK).
+const clickButton = (dir, name) => psFile(dir, 'click.ps1', `$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+${USER32}
+$A = [System.Windows.Automation.AutomationElement]
+$handle = (${FIND} | Select-Object -First 1).MainWindowHandle
+$match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${name}')
+$button = $A::FromHandle($handle).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $match)
+[void]$u::SetForegroundWindow($handle)
+[void]$u::SendMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+'clicked'`);
+// WM_QUERYENDSESSION στο παράθυρο, όπως όταν τα Windows ρωτούν πριν τερματίσουν. «1»: μπορείτε, «0»: περιμένετε.
+const askToEndSession = (dir) => psFile(dir, 'ask.ps1', `${USER32}
+${FIND} | ForEach-Object { $u::SendMessage($_.MainWindowHandle, 0x11, [IntPtr]::Zero, [IntPtr]::Zero).ToInt64() }`);
 
 test('waits for the app to exit, then runs the installer with its arguments', opts, () =>
   withWindow({ ...BASE, phase: 'install' }, async ({ w, dir, app }) => {
@@ -119,7 +104,8 @@ test('waits for the app to exit, then runs the installer with its arguments', op
     assert.strictEqual(await within(w.closed, 30000), 'exit');
     assert.match(logOf(dir), /^\S+ installed\r?$/m);
     // Ο έλεγχος τερματισμού έτρεξε χωρίς σφάλμα, το σημάδι έφυγε και κανείς δεν άνοιξε το πρόγραμμα.
-    assert.doesNotMatch(logOf(dir), /shutdown/);
+    assert.match(logOf(dir), /shutdown blocked True\r?$/m);
+    assert.doesNotMatch(logOf(dir), /shutdown check failed|shutdown waits|shutdown, not installing/);
     assert.strictEqual(fs.existsSync(marker(dir)), false);
     await sleep(2000);
     assert.strictEqual(started(dir), false);
@@ -190,10 +176,42 @@ test('after install now the download button says «Ακύρωση» and means ca
 test('clicking «Ακύρωση» closes the window and means cancel', opts, () =>
   withWindow({ ...BASE, phase: 'download', percent: 40, relaunch: true }, async ({ w, dir }) => {
     await onScreen();
-    const report = clickButton(dir, 'Ακύρωση');
-    console.log(report + logOf(dir));
-    assert.match(report, /^invoke closed=True/m, report + logOf(dir));
-    assert.strictEqual(await within(w.closed, 30000), 'cancel');
+    assert.strictEqual(clickButton(dir, 'Ακύρωση'), 'clicked');
+    assert.strictEqual(await within(w.closed, 30000), 'cancel', logOf(dir));
+  }));
+
+test('clicking «Κλείσιμο» closes the window of a failed download', opts, () =>
+  withWindow({ ...BASE, phase: 'failed' }, async ({ w, dir }) => {
+    await onScreen();
+    assert.strictEqual(clickButton(dir, 'Κλείσιμο'), 'clicked');
+    assert.strictEqual(await within(w.closed, 30000), 'exit', logOf(dir));
+  }));
+
+test('the window prepares the shutdown check as soon as it shows', opts, () =>
+  withWindow({ ...BASE, phase: 'download', percent: 10 }, async ({ dir }) => {
+    await until(() => /shutdown order True\r?$/m.test(logOf(dir)), 30000, 'έλεγχος τερματισμού: ' + logOf(dir));
+  }));
+
+test('a shutdown asked while the installer runs waits until it ends', opts, () =>
+  withWindow({ ...BASE, phase: 'install' }, async ({ w, dir, app }) => {
+    w.send({ ...BASE, phase: 'install', installer: fakeInstaller(dir, 0, 15), args: ['--updated', '/S'] });
+    app.kill();
+    await until(() => read(argsFile(dir)).includes('/S'), 60000, 'installer: ' + logOf(dir));
+    assert.strictEqual(askToEndSession(dir), '0', 'τα Windows δεν πήραν «περίμενε»: ' + logOf(dir));
+    assert.match(logOf(dir), /shutdown waits for the installer\r?$/m);
+    assert.strictEqual(await within(w.closed, 60000), 'exit');
+    assert.match(logOf(dir), /^\S+ installed\r?$/m);
+  }));
+
+test('an install that fails after a held shutdown lets Windows go and opens nothing', opts, () =>
+  withWindow({ ...BASE, phase: 'install', relaunch: true }, async ({ w, dir, app }) => {
+    w.send({ ...BASE, relaunch: true, phase: 'install', installer: fakeInstaller(dir, 1, 15), args: ['--updated', '/S', '--force-run'] });
+    app.kill();
+    await until(() => read(argsFile(dir)).includes('/S'), 60000, 'installer: ' + logOf(dir));
+    assert.strictEqual(askToEndSession(dir), '0', logOf(dir));
+    assert.strictEqual(await within(w.closed, 60000), 'exit', 'το παράθυρο κρατά ακόμα τον τερματισμό');
+    assert.match(logOf(dir), /install failed 1\r?$/m);
+    assert.strictEqual(started(dir), false);
   }));
 
 test('a failed installer after install now opens the program again', opts, () =>
@@ -234,7 +252,7 @@ test('no installer starts once Windows asks the window to close', opts, () =>
   withWindow({ ...BASE, phase: 'install' }, async ({ w, dir, app }) => {
     w.send({ ...BASE, phase: 'install', installer: fakeInstaller(dir), args: ['--updated', '/S'] });
     await onScreen();
-    askToEndSession(dir);
+    assert.strictEqual(askToEndSession(dir), '1');
     app.kill();
     assert.strictEqual(await within(w.closed, 30000), 'exit');
     await sleep(2000);

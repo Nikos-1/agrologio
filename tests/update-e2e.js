@@ -64,15 +64,34 @@ Get-CimInstance Win32_Process -Filter 'Name=''powershell.exe''' | Where-Object {
 Start-Sleep -Seconds 2`);
 const installers = () => Number(ps("@(Get-Process 'Agrologio-Setup*' -ErrorAction SilentlyContinue).Count"));
 const shownWindows = () => Number(ps('@(Get-Process Agrologio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count'));
-// Πατά ένα κουμπί σε παράθυρο ή διάλογο των διεργασιών με αυτό το όνομα, όπως ο χρήστης. false: δεν υπάρχει ακόμα.
-const press = (processName, label) => ps(`Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function psFile(script) {
+  const file = path.join(os.tmpdir(), 'update-e2e-press.ps1');
+  fs.writeFileSync(file, '﻿' + script);
+  return spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 60000 }).stdout.trim();
+}
+// Πατά ένα κουμπί σε παράθυρο ή διάλογο των διεργασιών με αυτό το όνομα, όπως ο χρήστης. false: δεν πατήθηκε.
+const press = (processName, label) => psFile(`$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
 $ids = @(Get-Process ${processName} -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
 $match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${label}')
 foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
   if ($ids -notcontains $w.Current.ProcessId) { continue }
   $button = $w.FindFirst([System.Windows.Automation.TreeScope]::Subtree, $match)
-  if ($button) { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); 'pressed'; break }
+  if (-not $button) { continue }
+  $pattern = $null
+  if ($button.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
+  else {
+    # Τα κουμπιά του παραθύρου ενημέρωσης δεν δίνουν InvokePattern: ενεργοποίηση του παραθύρου και κλικ στο κουμπί.
+    if (-not $button.Current.NativeWindowHandle) { throw 'button without handle' }
+    $u = Add-Type -Namespace Test -Name Click -PassThru -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+'@
+    [void]$u::SetForegroundWindow([IntPtr]$w.Current.NativeWindowHandle)
+    [void]$u::SendMessage([IntPtr]$button.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero)
+  }
+  'pressed'; break
 }`) === 'pressed';
 function installedExe() {
   const programs = path.join(process.env.LOCALAPPDATA, 'Programs');
@@ -272,6 +291,7 @@ const scenarios = {
     assert.ok(noticed(), 'το άνοιγμα την ώρα της εγκατάστασης δεν καταγράφηκε');
     await updated(fresh);
     // Το πρόγραμμα ανοίγει μόνο του, αν και το κλείσιμο δεν ζητούσε επανεκκίνηση.
+    assert.match(windowLog(), /program opened again/);
     await until(() => running() > 0, 90000, 'το πρόγραμμα να ανοίξει μετά την εγκατάσταση');
   },
 };
