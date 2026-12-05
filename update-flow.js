@@ -21,7 +21,8 @@ function createUpdateFlow({ updater, openWindow, ui, log }) {
     try { ui.beforeInstall(); return true; } catch (e) { log('update save failed', e.message); saveFailed = true; bringBack(s); return false; }
   }
   // Ο εγκαταστάτης του electron-updater, αθόρυβα, όπως γινόταν πριν: όταν δεν υπάρχει δικό μας παράθυρο.
-  function silentInstall(s) { s.handedOver = true; leaving = true; updater.quitAndInstall(true, s.relaunch); }
+  // Κλείνουμε και εμείς την εφαρμογή: αν ο εγκαταστάτης δεν ξεκινήσει, το electron-updater την αφήνει ανοιχτή, δηλαδή κρυφή.
+  function silentInstall(s) { s.handedOver = true; updater.quitAndInstall(true, s.relaunch); quit(); }
 
   function handOver(s) {
     if (!saved(s)) return;

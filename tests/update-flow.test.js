@@ -130,9 +130,21 @@ test('window cannot open: ready installs silently', async () => {
   const t = setup();
   t.available(); t.downloaded(); t.flow.holdClose();
   await t.windows[0].show(false);
-  assert.deepStrictEqual(t.calls.slice(-2), ['beforeInstall', 'quitAndInstall true false']);
+  assert.deepStrictEqual(t.calls.slice(-3), ['beforeInstall', 'quitAndInstall true false', 'quit']);
   assert.strictEqual(t.flow.holdClose(), false);
   assert.strictEqual(t.flow.reopen(), false);
+});
+
+// Το πραγματικό quitAndInstall κλείνει την εφαρμογή μόνο αν ξεκίνησε ο εγκαταστάτης.
+test('a silent installer that does not start still closes the hidden app', async () => {
+  for (const choose of ['holdClose', 'installNow']) {
+    const t = setup();
+    t.updater.quitAndInstall = () => t.updater.emit('error', new Error("No update filepath provided, can't quit and install"));
+    t.available(); t.downloaded(); t.flow[choose]();
+    await t.windows[0].show(false);
+    assert.strictEqual(t.calls.at(-1), 'quit', choose);
+    assert.strictEqual(t.flow.holdClose(), false, choose);
+  }
 });
 
 test('window cannot open: closing during the download just quits', async () => {
@@ -152,7 +164,7 @@ test('window cannot open: install now during the download brings the app back', 
   assert.strictEqual(count(t.calls, 'quit'), 0);
   t.downloaded(); t.flow.installNow();
   await t.windows[1].show(false);
-  assert.strictEqual(t.calls.at(-1), 'quitAndInstall true true');
+  assert.deepStrictEqual(t.calls.slice(-2), ['quitAndInstall true true', 'quit']);
 });
 
 test('download error while closing', async () => {
@@ -260,7 +272,7 @@ test('if saving the data fails nothing is installed and the app can still be clo
 test('a window that cannot be told to install falls back to the silent installer', async () => {
   const t = setup({ sendFails: true });
   t.available(); t.downloaded(); t.flow.holdClose(); await t.windows[0].show();
-  assert.strictEqual(t.calls.at(-1), 'quitAndInstall true false');
+  assert.deepStrictEqual(t.calls.slice(-2), ['quitAndInstall true false', 'quit']);
   assert.strictEqual(count(t.calls, 'send cancelled'), 1);
 });
 

@@ -112,7 +112,7 @@ async function firstRun(exe) {
   child.on('exit', () => { closed = true; });
   try {
     const page = await devtools();
-    await later(page, 'window.close()');
+    if (process.platform === 'win32') closeLikeUser(); else await later(page, 'window.close()');
     await until(() => closed, 30000, 'να κλείσει το πρόγραμμα μετά το κλείσιμο του παραθύρου');
   } finally { if (!closed) child.kill('SIGKILL'); }
 }
@@ -135,6 +135,12 @@ async function startOld(old, server, hold) {
   const page = await devtools();
   await page(`window.katastixoNative.set('fields', 'e2e', { name: '${MARK}', crop: 'olive' })`);
   return page;
+}
+// Κλείσιμο όπως το κάνει ο χρήστης (Χ, Alt+F4): WM_CLOSE στο παράθυρο. Το window.close() από τη σελίδα
+// καταστρέφει το παράθυρο χωρίς να περάσει από τον έλεγχο της ενημέρωσης, και η σελίδα δεν το καλεί ποτέ.
+function closeLikeUser() {
+  const sent = ps('@(Get-Process Agrologio -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() } | Where-Object { $_ }).Count');
+  assert.ok(Number(sent) > 0, 'δεν βρέθηκε παράθυρο του προγράμματος για να κλείσει');
 }
 const banner = (page) => page(`document.querySelector('#updBanner').hidden ? '' : document.querySelector('#updText').textContent`);
 const later = (page, code) => page(`setTimeout(() => { ${code} }, 200); true`);
@@ -159,7 +165,7 @@ const scenarios = {
   async 'κλείσιμο όσο κατεβαίνει'(old, fresh, server) {
     const page = await startOld(old, server, true);
     await until(async () => { const t = await banner(page); return t.includes(fresh.version) && t.includes('Κατεβαίνει'); }, 120000, 'μήνυμα λήψης');
-    await later(page, 'window.close()');
+    closeLikeUser();
     await until(() => windowLog().includes('phase download'), 60000, 'παράθυρο κατά τη λήψη');
     assert.ok(running() > 0, 'το πρόγραμμα έκλεισε πριν τελειώσει η λήψη');
     server.hold = false;
@@ -170,7 +176,7 @@ const scenarios = {
     const page = await startOld(old, server, false);
     await until(() => appLog().includes('update downloaded ' + fresh.version), 180000, 'λήψη');
     assert.ok((await banner(page)).includes(fresh.version), 'δεν φαίνεται το μήνυμα');
-    await later(page, 'window.close()');
+    closeLikeUser();
     await updated(fresh);
     await staysClosed();
   },
