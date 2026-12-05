@@ -67,6 +67,38 @@ $A = [System.Windows.Automation.AutomationElement]
 $window = $A::FromHandle((${FIND} | Select-Object -First 1).MainWindowHandle)
 $match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${name}')
 @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $match)).Count`) === '1';
+// Πατά το κουμπί και γράφει τι είδε. Προσωρινό: δοκιμάζει και άλλους τρόπους, για να φανεί γιατί το
+// αυτόματο πάτημα της δοκιμής από άκρη σε άκρη δεν έκλεισε το παράθυρο.
+function clickButton(dir, name) {
+  const file = path.join(dir, 'click.ps1');
+  fs.writeFileSync(file, '\ufeff' + `Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$u = Add-Type -Namespace Test -Name Win -PassThru -MemberDefinition @'
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+'@
+$A = [System.Windows.Automation.AutomationElement]
+function Find-Window { ${FIND} | Select-Object -First 1 }
+$p = Find-Window
+$handle = $p.MainWindowHandle
+$match = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, '${name}')
+$button = $A::FromHandle($handle).FindFirst([System.Windows.Automation.TreeScope]::Descendants, $match)
+$h = [IntPtr]$button.Current.NativeWindowHandle
+"foreground=$($u::GetForegroundWindow()) window=$handle button=$h class=$($button.Current.ClassName)"
+function Try-Way([string]$way, [scriptblock]$do) {
+  if (-not (Find-Window)) { return }
+  try { & $do } catch { "$way error $($_.Exception.Message)" }
+  Start-Sleep -Seconds 5
+  "$way closed=$(-not (Find-Window)) foreground=$($u::GetForegroundWindow())"
+}
+Try-Way 'invoke' { $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+Try-Way 'activate+BM_CLICK' { "activated=$($u::SetForegroundWindow($handle))"; [void]$u::SendMessage($h, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) }
+Try-Way 'mouse' { $at = [IntPtr]0x00050005; [void]$u::PostMessage($h, 0x201, [IntPtr]1, $at); Start-Sleep -Milliseconds 100; [void]$u::PostMessage($h, 0x202, [IntPtr]::Zero, $at) }
+`);
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 90000 });
+  return `${r.stdout}\n${r.stderr}`;
+}
 // WM_QUERYENDSESSION στο παράθυρο, όπως όταν τα Windows ρωτούν πριν τερματίσουν.
 function askToEndSession(dir) {
   const file = path.join(dir, 'ask.ps1');
@@ -152,6 +184,15 @@ test('after install now the download button says «Ακύρωση» and means ca
     assert.strictEqual(hasButton('Ακύρωση'), true);
     assert.strictEqual(hasButton('Κλείσιμο χωρίς ενημέρωση'), false);
     pressClose();
+    assert.strictEqual(await within(w.closed, 30000), 'cancel');
+  }));
+
+test('clicking «Ακύρωση» closes the window and means cancel', opts, () =>
+  withWindow({ ...BASE, phase: 'download', percent: 40, relaunch: true }, async ({ w, dir }) => {
+    await onScreen();
+    const report = clickButton(dir, 'Ακύρωση');
+    console.log(report + logOf(dir));
+    assert.match(report, /^invoke closed=True/m, report + logOf(dir));
     assert.strictEqual(await within(w.closed, 30000), 'cancel');
   }));
 

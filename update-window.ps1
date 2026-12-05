@@ -259,7 +259,7 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 300
 $timer.Add_Tick({ try { Step-Window } catch { Write-Log "error $($_.Exception.Message)" } })
 
-$button.Add_Click({ if ($script:screen -eq 'download') { Close-Window 10 } else { Close-Window $script:code } })
+$button.Add_Click({ Write-Log "button $script:screen"; if ($script:screen -eq 'download') { Close-Window 10 } else { Close-Window $script:code } })
 $form.Add_FormClosing({
   param($source, $e)
   if ($script:closing) { return }
