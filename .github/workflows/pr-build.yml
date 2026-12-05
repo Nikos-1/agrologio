@@ -1,0 +1,36 @@
+# Σε κάθε pull request χτίζει τον installer για Windows και δοκιμάζει ότι το πρόγραμμα ανοίγει.
+# Δεν ανεβάζει και δεν δημοσιεύει τίποτα· οι εκδόσεις βγαίνουν μόνο από το release.yml.
+name: pr-build
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Έλεγχος σελίδας
+        run: node .claude/hooks/check-page.js --all
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - name: Δοκιμή ότι το πρόγραμμα ανοίγει
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'dist\Agrologio-Setup-*.exe')) { Write-Error 'Δεν δημιουργήθηκε ο installer.'; exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke-data'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $p = Start-Process -FilePath 'dist\win-unpacked\Agrologio.exe' -ArgumentList '--smoke-test', "--user-data-dir=$dir" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Write-Error "Το πρόγραμμα δεν άνοιξε σωστά (κωδικός $($p.ExitCode))."; exit 1 }
+          if (-not (Test-Path (Join-Path $dir 'katastixo.sqlite'))) { Write-Error 'Δεν δημιουργήθηκε η βάση δεδομένων.'; exit 1 }
+          Write-Host 'Το πρόγραμμα άνοιξε κανονικά.'
