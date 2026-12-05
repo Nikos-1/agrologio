@@ -5,6 +5,41 @@ const path = require('node:path');
 
 let opened = 0;
 
+// Το «installing.json» το κρατά το παράθυρο όσο τρέχει ο εγκαταστάτης και το ανανεώνει συνέχεια.
+const MARKER = 'installing.json', REOPEN = 'reopen', MARKER_FRESH_MS = 30000;
+const LEFTOVER = /^(status-.*\.json(\.tmp)?|shown-.*)$/, LEFTOVER_MS = 60 * 60 * 1000;
+const LOG = 'update-window.log', LOG_MAX = 256 * 1024;
+
+// Ό,τι άφησε πίσω ένα παράθυρο που κόπηκε βίαια, και το log του όταν μεγαλώσει. Ποτέ δεν σταματά την ενημέρωση.
+function tidy(dir) {
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch {}
+  for (const name of names) {
+    if (!LEFTOVER.test(name)) continue;
+    const file = path.join(dir, name);
+    try { if (Date.now() - fs.statSync(file).mtimeMs > LEFTOVER_MS) fs.rmSync(file, { force: true }); } catch {}
+  }
+  try {
+    const file = path.join(dir, LOG);
+    if (fs.statSync(file).size <= LOG_MAX) return;
+    const tail = fs.readFileSync(file).subarray(-LOG_MAX / 2);
+    fs.writeFileSync(file, tail.subarray(tail.indexOf(10) + 1));
+  } catch {}
+}
+
+// true: αυτή τη στιγμή εγκαθίσταται άλλη έκδοση. Αφήνουμε στο παράθυρο σημείωμα να ανοίξει το πρόγραμμα όταν τελειώσει.
+// Η νέα έκδοση περνά κανονικά (την ανοίγει και ο ίδιος ο εγκαταστάτης), όπως και ένα ξεχασμένο σημάδι.
+function openedDuringInstall(dir, version, now = Date.now()) {
+  try {
+    const marker = path.join(dir, MARKER);
+    if (Math.abs(now - fs.statSync(marker).mtimeMs) > MARKER_FRESH_MS) return false;
+    const installing = JSON.parse(fs.readFileSync(marker, 'utf8').replace(/^\ufeff/, '')).version;
+    if (typeof installing !== 'string' || installing === version) return false;
+    fs.writeFileSync(path.join(dir, REOPEN), '');
+    return true;
+  } catch { return false; }
+}
+
 // Σε προσωρινό αρχείο και μετά μετονομασία, ώστε το παράθυρο να μη διαβάζει ποτέ μισή κατάσταση.
 // Όσο το διαβάζει (ή το κρατά το antivirus) η μετονομασία αποτυγχάνει για λίγο: ξαναδοκιμή.
 function writeStatus(file, status) {
@@ -22,15 +57,18 @@ function writeStatus(file, status) {
 const noWindow = () => ({ shown: Promise.resolve(false), closed: Promise.resolve('exit'), send() {} });
 
 // Επιστρέφει { shown, closed, send(status) }. «shown» false = δεν υπάρχει παράθυρο.
-function openUpdateWindow(status, { appName, dir, pid, scriptSource, spawn = require('node:child_process').spawn, platform = process.platform, timeoutMs = 15000 }) {
+// Σε πολύ αργό υπολογιστή το PowerShell αργεί: το περιμένουμε 30 δευτερόλεπτα και γράφουμε στο log πόσο έκανε.
+function openUpdateWindow(status, { appName, appPath = '', dir, pid, scriptSource, spawn = require('node:child_process').spawn, platform = process.platform, log = () => {}, timeoutMs = 30000 }) {
   if (platform !== 'win32') return noWindow();
   const id = `${Date.now()}-${++opened}`;
   const script = path.join(dir, 'update-window.ps1');
   const statusFile = path.join(dir, `status-${id}.json`);
   const shownFile = path.join(dir, `shown-${id}`);
   let child;
+  const started = Date.now();
   try {
     fs.mkdirSync(dir, { recursive: true });
+    tidy(dir);
     // Με BOM: αλλιώς το Windows PowerShell 5.1 διαβάζει λάθος τα ελληνικά του script.
     fs.writeFileSync(script, '\ufeff' + scriptSource.replace(/^\ufeff/, ''));
     writeStatus(statusFile, status);
@@ -38,22 +76,29 @@ function openUpdateWindow(status, { appName, dir, pid, scriptSource, spawn = req
     // Όχι «detached»: χωρίς κονσόλα το PowerShell κλείνει αμέσως (nodejs/node#51018). Αυτό το πρώτο
     // PowerShell ξεκινά με -Launch το παράθυρο σε δική του διεργασία, που μένει όταν κλείσει η εφαρμογή.
     child = spawn(exe, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Launch',
-      '-AppName', appName, '-StatusFile', statusFile, '-ShownFile', shownFile,
-      '-LogFile', path.join(dir, 'update-window.log'), '-AppPid', String(pid)], { stdio: 'ignore', windowsHide: true });
-  } catch { return noWindow(); }
+      '-AppName', appName, '-AppPath', appPath, '-StatusFile', statusFile, '-ShownFile', shownFile,
+      '-LogFile', path.join(dir, LOG), '-AppPid', String(pid)], { stdio: 'ignore', windowsHide: true });
+  } catch (e) { log('update window did not start', e.message); return noWindow(); }
 
   let abandoned = false;
   const shown = new Promise((resolve) => {
-    const done = (ok) => { clearInterval(poll); clearTimeout(limit); resolve(ok); };
+    let settled = false;
+    const done = (ok, what) => {
+      if (settled) return;
+      settled = true; clearInterval(poll); clearTimeout(limit);
+      log(`update window ${ok ? 'shown' : what} after ${Date.now() - started} ms`);
+      resolve(ok);
+    };
     const poll = setInterval(() => { if (fs.existsSync(shownFile)) done(true); }, 100);
     const limit = setTimeout(() => {
       // Ένα παράθυρο που θα εμφανιστεί αργά πρέπει να φύγει: η εφαρμογή πήρε ήδη τον άλλο δρόμο.
       abandoned = true;
       try { writeStatus(statusFile, { ...status, phase: 'cancelled' }); } catch {}
-      child.kill(); done(false);
+      child.kill(); done(false, 'not shown');
     }, timeoutMs);
-    child.once('error', () => done(false));
-    child.once('exit', () => done(fs.existsSync(shownFile)));
+    const ended = () => done(fs.existsSync(shownFile), 'ended before it was shown,');
+    child.once('error', ended);
+    child.once('exit', ended);
   });
   const closed = new Promise((resolve) => {
     child.once('error', () => resolve('exit'));
@@ -63,4 +108,4 @@ function openUpdateWindow(status, { appName, dir, pid, scriptSource, spawn = req
   return { shown, closed, send(next) { if (!abandoned) writeStatus(statusFile, next); } };
 }
 
-module.exports = { openUpdateWindow };
+module.exports = { openUpdateWindow, openedDuringInstall };
