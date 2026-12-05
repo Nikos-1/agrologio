@@ -17,6 +17,9 @@
     "files": [
       "main.js",
       "preload.js",
+      "update-flow.js",
+      "update-helper.js",
+      "update-window.ps1",
       "app/**/*",
       "package.json"
     ],

@@ -5,6 +5,8 @@ const path = require('path');
 const fs = require('fs');
 const initSqlJs = require('sql.js/dist/sql-wasm.js');
 const { autoUpdater } = require('electron-updater');
+const { createUpdateFlow } = require('./update-flow');
+const { openUpdateWindow } = require('./update-helper');
 
 // Greek locale for the whole program (date fields DD/MM/YYYY, numbers with comma)
 app.commandLine.appendSwitch('lang', 'el');
@@ -433,23 +435,52 @@ function createWindow() {
       } catch (e) { fail(e.message); }
     });
   }
+  // Closing with an update waiting: the update takes the close over and shows its own window (update-flow.js).
+  win.on('close', ev => { if (flow?.holdClose()) ev.preventDefault(); });
+  // Windows is shutting down or the user is signing out: never start an installer then.
+  for (const e of ['query-session-end', 'session-end']) win.on(e, () => flow?.systemShutdown());
   win.loadURL(APP_ORIGIN + '/index.html');
+  return win;
 }
 
 // Automatic updates from GitHub Releases (Nikos-1/agrologio). Data in userData is never touched by an update.
-let manualCheck = false, updateReady = false, updateTimer = null;
-function setupUpdates() {
+// The download is automatic; the user chooses when it is installed (the rules are in update-flow.js).
+let manualCheck = false, updateTimer = null, flow = null, mainWindow = null;
+const NO_UPDATE = { status: 'none', version: null, percent: 0, collapsed: false };
+handle('update:get', () => flow ? flow.state() : NO_UPDATE);
+handle('update:later', () => { flow?.later(); });
+handle('update:show', () => { flow?.show(); });
+handle('update:install', () => { flow?.installNow(); });
+
+function setupUpdates(win) {
   if (!app.isPackaged) return;
+  mainWindow = win;
   autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.disableWebInstaller = true;
   autoUpdater.logger = { info: m => log('update', m), warn: m => log('update warn', m), error: m => log('update error', m), debug: () => {} };
+  const dir = path.join(app.getPath('userData'), 'update-window');
+  let scriptSource = '';
+  // Without the script there is simply no window: updates are then installed silently.
+  try { scriptSource = fs.readFileSync(path.join(__dirname, 'update-window.ps1'), 'utf8'); } catch (e) { log('update window script', e.message); }
+  flow = createUpdateFlow({
+    updater: autoUpdater,
+    openWindow: status => openUpdateWindow(status, { appName: 'Αγρολόγιο', dir, pid: process.pid, scriptSource }),
+    ui: {
+      notify: s => { if (!win.isDestroyed()) win.webContents.send('update:state', s); },
+      hideApp: () => win.hide(),
+      showApp: () => { win.show(); win.focus(); },
+      beforeInstall: persist,
+      quit: () => app.quit()
+    },
+    log
+  });
   autoUpdater.on('update-not-available', () => {
     if (manualCheck) dialog.showMessageBox({ type: 'info', title: 'Αγρολόγιο', message: 'Έχετε την τελευταία έκδοση (' + app.getVersion() + ').' });
     manualCheck = false;
   });
-  autoUpdater.on('update-available', info => {
-    if (manualCheck) dialog.showMessageBox({ type: 'info', title: 'Αγρολόγιο', message: 'Βρέθηκε νέα έκδοση ' + info.version + '.', detail: 'Κατεβαίνει στο παρασκήνιο. Θα σας ειδοποιήσω όταν είναι έτοιμη.' });
+  autoUpdater.on('update-available', () => {
+    if (manualCheck) revealUpdate();
     manualCheck = false;
   });
   autoUpdater.on('error', err => {
@@ -463,21 +494,19 @@ function setupUpdates() {
     }
     manualCheck = false;
   });
-  autoUpdater.on('update-downloaded', async info => {
-    updateReady = true; clearInterval(updateTimer);
-    const win = BrowserWindow.getAllWindows()[0];
-    const r = await dialog.showMessageBox(win, { type: 'info', title: 'Νέα έκδοση', buttons: ['Επανεκκίνηση τώρα', 'Αργότερα'], defaultId: 0, cancelId: 1,
-      message: 'Υπάρχει νέα έκδοση του Αγρολογίου (' + info.version + ').',
-      detail: 'Τα στοιχεία σας μένουν όπως είναι. Αν πατήσετε «Αργότερα», η ενημέρωση θα εγκατασταθεί σιωπηλά όταν κλείσετε το πρόγραμμα.' });
-    if (r.response === 0) { persist(); autoUpdater.quitAndInstall(true, true); }
-  });
+  autoUpdater.on('update-downloaded', info => { log('update downloaded', info.version); clearInterval(updateTimer); });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 5000);
   updateTimer = setInterval(check, 6 * 60 * 60 * 1000);
 }
+// The message is at the top of the page: bring it into view.
+function revealUpdate() {
+  flow.show();
+  mainWindow.webContents.executeJavaScript('scrollTo(0, 0)').catch(() => {});
+}
 function checkUpdatesNow() {
   if (!app.isPackaged) return dialog.showMessageBox({ message: 'Ο έλεγχος ενημερώσεων λειτουργεί μόνο στο εγκατεστημένο πρόγραμμα.' });
-  if (updateReady) { persist(); return autoUpdater.quitAndInstall(true, true); }
+  if (['downloading', 'ready'].includes(flow?.state().status)) return revealUpdate();
   manualCheck = true; autoUpdater.checkForUpdates().catch(() => {});
 }
 
@@ -498,8 +527,9 @@ app.on('web-contents-created', (_e, wc) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
-  app.whenReady().then(() => { serveApp(); return openDb(); }).then(async ok => { if (ok) { lockDownSession(); await moveLocalChoices(); createWindow(); if (!SMOKE) setupUpdates(); } }).catch(async err => {
+  // Opened again while the update window was waiting for the download: the program simply comes back.
+  app.on('second-instance', () => { if (flow?.reopen()) return; const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.whenReady().then(() => { serveApp(); return openDb(); }).then(async ok => { if (ok) { lockDownSession(); await moveLocalChoices(); const win = createWindow(); if (!SMOKE) setupUpdates(win); } }).catch(async err => {
     log('start failed', err && err.stack || err);
     if (SMOKE) { console.error('smoke test failed:', err && err.stack || err); return app.exit(3); }
     // A version that cannot start must still be able to replace itself with a newer one.

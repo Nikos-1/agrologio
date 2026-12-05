@@ -2287,7 +2287,7 @@ function renderUpdate(u){
     :`Υπάρχει νέα έκδοση ${u.version}. Κατεβαίνει στο παρασκήνιο (${u.percent}%).`;
   $('#updNow').hidden=u.status==='failed';$('#updChip').textContent=`Νέα έκδοση ${u.version}`}
 (N=>{if(!N?.updateState)return;
-  $('#updLater').onclick=()=>N.updateLater();$('#updChip').onclick=()=>N.updateShow();$('#updNow').onclick=()=>N.updateInstall();
+  $('#updLater').onclick=()=>N.updateLater();$('#updChip').onclick=()=>{N.updateShow();scrollTo(0,0)};$('#updNow').onclick=()=>N.updateInstall();
   // What the program pushed is newer than the answer to the first question.
   let pushed=false;N.onUpdate(u=>{pushed=true;renderUpdate(u)});
   N.updateState().then(u=>{if(!pushed)renderUpdate(u)},()=>{})})(window.katastixoNative);

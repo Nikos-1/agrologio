@@ -89,6 +89,15 @@ async function run() {
   v = await page.push(state('none'));
   assert.deepStrictEqual([v.banner, v.chip], [false, false]);
 
+  // Η ένδειξη φαίνεται και όταν έχεις κατέβει στη σελίδα: το πάτημά της πάει εκεί που βγαίνει το μήνυμα.
+  page.win.setSize(800, 300);
+  await page.push(state('ready', 100, true));
+  await sleep(300);
+  await page.js('window.scrollTo(0, 100000)');
+  assert.ok(await page.js('window.scrollY > 0'), 'η σελίδα της δοκιμής δεν κυλάει');
+  await page.click('#updChip');
+  assert.strictEqual(await page.js('window.scrollY'), 0);
+
   // Στο στενότερο παράθυρο που επιτρέπει το πρόγραμμα η ένδειξη δεν βγάζει τίποτα έξω από την οθόνη.
   page.win.setSize(420, 800);
   await page.push(state('ready', 100, true));
