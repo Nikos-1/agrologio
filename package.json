@@ -16,6 +16,7 @@
     "artifactName": "Agrologio-Setup-${version}.exe",
     "files": [
       "main.js",
+      "backup-location.js",
       "preload.js",
       "update-flow.js",
       "update-helper.js",
@@ -30,8 +31,10 @@
       "icon": "build/icon.ico"
     },
     "nsis": {
-      "oneClick": true,
-      "perMachine": false,
+      "oneClick": false,
+      "perMachine": true,
+      "allowToChangeInstallationDirectory": true,
+      "menuCategory": "Business Tools",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Αγρολόγιο",
@@ -40,7 +43,6 @@
       "uninstallerIcon": "build/icon.ico",
       "language": "1032",
       "runAfterFinish": true,
-      "deleteAppDataOnUninstall": false,
       "installerLanguages": [
         "el_GR"
       ]

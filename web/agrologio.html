@@ -2221,7 +2221,7 @@ async function importBackup(file){const box=$('#bkConfirm');let o;
     ${dupIds.size?`<label class="check" id="bkDupWrap"><input type="checkbox" id="bkSkipDup" checked> <span><b class="neg">${dupIds.size===1?'1 καταχώριση μοιάζει διπλή':dupIds.size+' καταχωρίσεις μοιάζουν διπλές'}</b> (ίδιο αγροτεμάχιο, ημερομηνία, εργασία και ποσό με κάποια που ήδη έχεις). Να μη μπουν.</span></label>`:''}
     <label class="check"><input type="radio" name="bkMode" value="replace"> <span><b>Αντικατάσταση όλων</b>: η εφαρμογή γυρνά όπως ήταν στο αντίγραφο, μαζί με τις ρυθμίσεις του αν είναι τσεκαρισμένες παρακάτω. Ό,τι δεν υπάρχει στο αρχείο σβήνεται.</span></label>
     ${sets?`<label class="check"><input type="checkbox" id="bkSettings"${S.settingsSaved?'':' checked'}> Να περάσουν και οι ρυθμίσεις του αρχείου (μεροκάματα, επιδοτήσεις, ελαιουργείο). Αλλιώς μένουν οι τωρινές.</label>`:''}
-    <p class="note">${native?'Πριν την εισαγωγή κρατιέται αυτόματα αντίγραφο της τωρινής κατάστασης (Αρχείο → Άνοιγμα φακέλου δεδομένων → backups).':'Αν θέλεις να μπορείς να γυρίσεις πίσω, πάρε πρώτα <button type="button" class="linkbtn" id="bkFirst">αντίγραφο της τωρινής κατάστασης</button>.'}</p>
+    <p class="note">${native?'Πριν την εισαγωγή κρατιέται αυτόματα αντίγραφο της τωρινής κατάστασης (Αρχείο → Άνοιγμα φακέλου αντιγράφων).':'Αν θέλεις να μπορείς να γυρίσεις πίσω, πάρε πρώτα <button type="button" class="linkbtn" id="bkFirst">αντίγραφο της τωρινής κατάστασης</button>.'}</p>
     <div class="row"><button class="primary" id="bkGo">Εισαγωγή</button><button id="bkNo">Ακύρωση</button><span class="note" id="bkProg"></span></div>`;
   $('#bkFirst')&&($('#bkFirst').onclick=exportBackup);
   $('#bkNo').onclick=()=>box.hidden=true;

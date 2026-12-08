@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - name: Δοκιμές ενημέρωσης (λογική και παράθυρο)
         run: node --test tests/update-flow.test.js tests/update-helper.test.js tests/update-window.win.test.js
+      - name: Δοκιμή θέσης των αντιγράφων ασφαλείας
+        run: node --test tests/backup-location.test.js
       - name: Δοκιμή εξαγωγής Excel
         run: node --test tests/xlsx-export.test.js
       - name: Έλεγχος σελίδας
