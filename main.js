@@ -7,6 +7,7 @@ const initSqlJs = require('sql.js/dist/sql-wasm.js');
 const { autoUpdater } = require('electron-updater');
 const { createUpdateFlow } = require('./update-flow');
 const { openUpdateWindow, openedDuringInstall, reopenArgs } = require('./update-helper');
+const { resolveBackupDir } = require('./backup-location');
 
 // Greek locale for the whole program (date fields DD/MM/YYYY, numbers with comma)
 app.commandLine.appendSwitch('lang', 'el');
@@ -64,7 +65,19 @@ function writeDb(d, file) {
 const persist = () => writeDb(db, dbPath);
 const persistPhotos = () => writeDb(pdb, photosPath);
 
-const backupDir = () => { const d = path.join(app.getPath('userData'), 'backups'); fs.mkdirSync(d, { recursive: true }); return d; };
+// Backups live in Documents\Business Tools\Agrologio\Αντίγραφα (moved there from <userData>\backups on first use, see backup-location.js).
+// With --user-data-dir (tests) they stay inside that folder, so tests never write to the real Documents.
+let backupDirPath = null;
+const backupDir = () => {
+  if (!backupDirPath) {
+    let documents = null;
+    try { documents = app.getPath('documents'); } catch (e) { log('documents folder', e.message); }
+    backupDirPath = resolveBackupDir({ userData: app.getPath('userData'), documents, keepInUserData: app.commandLine.hasSwitch('user-data-dir'), log });
+    log('backups in', backupDirPath);
+  }
+  fs.mkdirSync(backupDirPath, { recursive: true });
+  return backupDirPath;
+};
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
 // Copy the current file into backups/ under `prefix-…`; keep the newest `keep` copies of that kind only (never touches other files).
 function backupFile(prefix, name, keep) {
@@ -173,6 +186,7 @@ async function recoverDb() {
 async function openDb() {
   SQL = await initSqlJs({ locateFile: f => path.join(__dirname, 'node_modules/sql.js/dist', f) });
   dbPath = path.join(app.getPath('userData'), 'katastixo.sqlite');
+  backupDir(); // first: moves the old backups folder, so the recovery below sees every copy in one place
   if (fs.existsSync(dbPath)) { db = tryOpen(dbPath) || await recoverDb(); if (!db) return false; }
   else db = new SQL.Database();
   createSchema();
@@ -497,9 +511,10 @@ Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Αρχείο', submenu: [
     { label: 'Επαναφορά από αντίγραφο…', click: () => restoreFromBackup() },
     { label: 'Άνοιγμα φακέλου δεδομένων', click: () => shell.showItemInFolder(dbPath) },
+    { label: 'Άνοιγμα φακέλου αντιγράφων', click: () => shell.openPath(backupDir()) },
     { type: 'separator' }, { label: 'Έξοδος', role: 'quit' } ] },
   { label: 'Προβολή', submenu: [ { label: 'Ανανέωση', role: 'reload' }, { label: 'Μεγέθυνση', role: 'zoomIn' }, { label: 'Σμίκρυνση', role: 'zoomOut' }, { label: 'Κανονικό μέγεθος', role: 'resetZoom' }, { type: 'separator' }, { label: 'Πλήρης οθόνη', role: 'togglefullscreen' } ] },
-  { label: 'Βοήθεια', submenu: [ { label: 'Έλεγχος για ενημερώσεις', click: checkUpdatesNow }, { type: 'separator' }, { label: 'Σχετικά', click: async () => { const r = await dialog.showMessageBox({ title: 'Αγρολόγιο', message: 'Αγρολόγιο ' + app.getVersion(), buttons: ['Εντάξει', 'Άνοιγμα φακέλου δεδομένων'], defaultId: 0, cancelId: 0, detail: 'Τα στοιχεία αποθηκεύονται τοπικά στο αρχείο:\n' + dbPath + '\n\nΤα αυτόματα αντίγραφα είναι στον φάκελο backups δίπλα του.' }); if (r.response === 1) shell.showItemInFolder(dbPath); } } ] }
+  { label: 'Βοήθεια', submenu: [ { label: 'Έλεγχος για ενημερώσεις', click: checkUpdatesNow }, { type: 'separator' }, { label: 'Σχετικά', click: async () => { const r = await dialog.showMessageBox({ title: 'Αγρολόγιο', message: 'Αγρολόγιο ' + app.getVersion(), buttons: ['Εντάξει', 'Άνοιγμα φακέλου δεδομένων'], defaultId: 0, cancelId: 0, detail: 'Τα στοιχεία αποθηκεύονται τοπικά στο αρχείο:\n' + dbPath + '\n\nΤα αυτόματα αντίγραφα είναι στον φάκελο:\n' + backupDir() }); if (r.response === 1) shell.showItemInFolder(dbPath); } } ] }
 ]));
 
 // Any other web contents (should never exist) may not navigate or open windows either.

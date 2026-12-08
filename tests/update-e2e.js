@@ -12,6 +12,14 @@ const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 
 const PORT = 8765, DEBUG = 9333, MARK = 'ΔΟΚΙΜΗ-ΕΝΗΜΕΡΩΣΗΣ';
+// Οι διαδρομές του νέου installer (σχέδιο: docs/superpowers/specs/2026-12-08-business-tools-install-design.md).
+const BT_PARENT = path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Business Tools');
+const BT_DIR = path.join(BT_PARENT, 'Agrologio');
+const START_MENU = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Business Tools');
+// Φάκελος της επιλογής του χρήστη (με κενό στο όνομα, όπως συμβαίνει στην πράξη).
+const CUSTOM_PARENT = path.join(process.env.SystemDrive || 'C:', '\\', 'Tools Test');
+const CUSTOM_DIR = path.join(CUSTOM_PARENT, 'Agrologio');
+let customDir = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(check, ms, what) {
   for (const end = Date.now() + ms; ; await sleep(500)) {
@@ -114,13 +122,48 @@ foreach ($way in $ways.Keys) {
   if (out) console.log(`  «${label}»: ${out.replace(/\r?\n/g, ' | ')}`);
   return /^pressed with /m.test(out);
 }
-function installedExe() {
+// Η παλιά εγκατάσταση του χρήστη (έκδοση 0.14.1 και πριν): %LOCALAPPDATA%\Programs\<όνομα>.
+function legacyExe() {
   const programs = path.join(process.env.LOCALAPPDATA, 'Programs');
   for (const d of fs.existsSync(programs) ? fs.readdirSync(programs) : []) {
     const exe = path.join(programs, d, 'Agrologio.exe');
     if (fs.existsSync(exe)) return exe;
   }
   return null;
+}
+function installedExe() {
+  for (const dir of [customDir, BT_DIR]) {
+    const exe = dir && path.join(dir, 'Agrologio.exe');
+    if (exe && fs.existsSync(exe)) return exe;
+  }
+  return legacyExe();
+}
+// Οι εγγραφές «Προσθαφαίρεση προγραμμάτων» του Αγρολογίου στις δοθείσες ρίζες του μητρώου.
+const UNINSTALL = '\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+const HKCU_UNINSTALL = 'HKCU:\\Software' + UNINSTALL;
+const ALL_UNINSTALL = ['HKLM:\\SOFTWARE' + UNINSTALL, 'HKLM:\\SOFTWARE\\WOW6432Node' + UNINSTALL, HKCU_UNINSTALL];
+const agrologioKeys = (roots) => `@(${roots.map((r) => `'${r}'`).join(',')} | ForEach-Object { Get-ChildItem -LiteralPath $_ -ErrorAction SilentlyContinue } | Where-Object { (Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue).UninstallString -like '*Uninstall Agrologio*' })`;
+// Καθαρίζει κάθε εγκατάσταση, παλιά ή νέα, ώστε κάθε σενάριο να ξεκινά από άδειο μηχάνημα.
+function uninstallAll() {
+  killApp();
+  ps(`${agrologioKeys(ALL_UNINSTALL)} | ForEach-Object { $g = $_.PSChildName; Remove-Item -LiteralPath $_.PSPath -Recurse -Force; foreach ($h in 'HKLM:\\SOFTWARE', 'HKLM:\\SOFTWARE\\WOW6432Node', 'HKCU:\\Software') { Remove-Item -LiteralPath "$h\\$g" -Recurse -Force -ErrorAction SilentlyContinue } }`);
+  for (const dir of [BT_PARENT, CUSTOM_PARENT, START_MENU]) fs.rmSync(dir, { recursive: true, force: true });
+  const legacy = legacyExe();
+  if (legacy) fs.rmSync(path.dirname(legacy), { recursive: true, force: true });
+  customDir = null;
+}
+// Αρχεία και μεγέθη ενός φακέλου, για να φανεί αν το πρόγραμμα έγραψε κάτι δίπλα στα αρχεία του.
+function tree(dir) {
+  const out = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else out.push(`${path.relative(dir, p)}:${fs.statSync(p).size}`); } };
+  walk(dir);
+  return out.sort();
+}
+// Ό,τι πρέπει να ισχύει όταν το πρόγραμμα βρίσκεται στη νέα θέση και δεν έχει μείνει τίποτα της παλιάς.
+function assertPerMachine() {
+  assert.ok(fs.existsSync(path.join(BT_DIR, 'Agrologio.exe')), 'δεν υπάρχει εγκατάσταση στο ' + BT_DIR);
+  assert.strictEqual(legacyExe(), null, 'έμεινε η παλιά εγκατάσταση στο ' + legacyExe());
+  assert.strictEqual(ps(`${agrologioKeys([HKCU_UNINSTALL])}.Count`), '0', 'έμεινε εγγραφή της παλιάς εγκατάστασης στο μητρώο του χρήστη');
 }
 function installedVersion() {
   const exe = installedExe();
@@ -173,10 +216,12 @@ async function firstRun(exe) {
   } finally { if (!closed) child.kill('SIGKILL'); }
 }
 
-async function install(old) {
-  killApp();
+async function install(old, dir = null) {
+  uninstallAll();
+  customDir = dir;
   fs.rmSync(path.join(process.env.LOCALAPPDATA, 'agrologio-updater'), { recursive: true, force: true });
-  const setup = spawnSync(old.file, ['/S'], { timeout: 240000 });
+  // Το «/D=» πρέπει να είναι τελευταίο και χωρίς εισαγωγικά, γι' αυτό οι παράμετροι περνούν όπως είναι.
+  const setup = spawnSync(old.file, dir ? ['/S', `/D=${dir}`] : ['/S'], { timeout: 240000, windowsVerbatimArguments: true });
   assert.strictEqual(setup.status, 0, 'ο installer της παλιάς έκδοσης απέτυχε');
   await until(() => installedVersion() === old.version, 120000, 'εγκατάσταση της ' + old.version);
 }
@@ -238,6 +283,7 @@ async function opensWithData(server) {
 }
 async function waitInstalled(fresh) {
   await until(() => installedVersion() === fresh.version && installers() === 0, 300000, 'έκδοση ' + fresh.version);
+  assertPerMachine();
 }
 // Κλείσιμο όπως το κάνει ο χρήστης (Χ, Alt+F4): WM_CLOSE στο παράθυρο. Το window.close() από τη σελίδα
 // καταστρέφει το παράθυρο χωρίς να περάσει από τον έλεγχο της ενημέρωσης, και η σελίδα δεν το καλεί ποτέ.
@@ -251,6 +297,7 @@ const later = (page, code) => page(`setTimeout(() => { ${code} }, 200); true`);
 async function updated(fresh) {
   await until(() => /^\S+ installed\r?$/m.test(windowLog()), 300000, 'το παράθυρο να γράψει «installed»');
   await until(() => installedVersion() === fresh.version, 60000, 'έκδοση ' + fresh.version);
+  assert.strictEqual(path.dirname(installedExe()), BT_DIR, 'η ενημέρωση άλλαξε φάκελο εγκατάστασης');
   const db = fs.readFileSync(path.join(dataDir, 'katastixo.sqlite'));
   assert.ok(db.includes(Buffer.from(MARK)), 'χάθηκαν τα στοιχεία');
 }
@@ -262,8 +309,24 @@ async function staysClosed() {
 const scenarios = {
   async 'πρώτη εκκίνηση'(old, fresh, server) {
     await install(old);
+    assert.strictEqual(installedExe(), path.join(BT_DIR, 'Agrologio.exe'), 'ο installer χωρίς παράμετρο δεν έβαλε το πρόγραμμα στο ' + BT_DIR);
+    const shortcuts = fs.existsSync(START_MENU) ? fs.readdirSync(START_MENU).filter((f) => f.endsWith('.lnk')) : [];
+    assert.ok(shortcuts.length > 0, 'δεν υπάρχει συντόμευση στο μενού Έναρξη\\Business Tools');
+    const before = tree(BT_DIR);
     server.offline = true;
     await firstRun(installedExe());
+    assert.deepStrictEqual(tree(BT_DIR), before, 'το πρόγραμμα έγραψε αρχεία μέσα στον φάκελο εγκατάστασης');
+  },
+  async 'φάκελος της επιλογής του χρήστη'(old, fresh, server) {
+    await install(old, CUSTOM_DIR);
+    assert.ok(fs.existsSync(path.join(CUSTOM_DIR, 'Agrologio.exe')), 'δεν εγκαταστάθηκε στον φάκελο που ζητήθηκε: ' + CUSTOM_DIR);
+    assert.ok(!fs.existsSync(BT_DIR), 'εγκαταστάθηκε και στον προεπιλεγμένο φάκελο');
+    // Η ενημέρωση δεν ξαναρωτά: ο installer κρατά τον φάκελο που έχει γραφτεί στο μητρώο.
+    const setup = spawnSync(fresh.file, ['/S'], { timeout: 240000 });
+    assert.strictEqual(setup.status, 0, 'ο installer της νέας έκδοσης απέτυχε');
+    await until(() => installedVersion() === fresh.version && installers() === 0, 240000, 'ενημέρωση στον φάκελο της επιλογής του χρήστη');
+    assert.ok(fs.existsSync(path.join(CUSTOM_DIR, 'Agrologio.exe')), 'η ενημέρωση έφυγε από τον φάκελο της επιλογής του χρήστη');
+    assert.ok(!fs.existsSync(BT_DIR), 'η ενημέρωση πήγε στον προεπιλεγμένο φάκελο αντί για τον φάκελο της επιλογής του χρήστη');
   },
   async 'κλείσιμο όσο κατεβαίνει'(old, fresh, server) {
     const page = await startOld(old, server, true);
@@ -366,7 +429,7 @@ async function run(oldDir, newDir, publishedDir) {
     console.error('--- agrologio.log ---\n' + appLog().slice(-4000));
     console.error('--- update-window.log ---\n' + windowLog());
     console.error('--- διεργασίες ---\n' + ps('Get-Process Agrologio, powershell, Agrologio-Setup* -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, MainWindowTitle -AutoSize | Out-String'));
-    console.error('εγκατεστημένη έκδοση:', installedVersion());
+    console.error('εγκατεστημένη έκδοση:', installedVersion(), '· θέση:', installedExe());
     process.exitCode = 1;
   } finally {
     server.hold = false;
