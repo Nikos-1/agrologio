@@ -105,3 +105,29 @@ test('ο παλιός φάκελος με υποφάκελο που δεν εί�
   assert.ok(fs.existsSync(path.join(s.legacy, 'δικά-μου', 'σημειώσεις.txt')));
   assert.deepStrictEqual(fs.readdirSync(s.target), ['ημερήσιο-2026-12-07.sqlite']);
 });
+
+test('Έγγραφα στο OneDrive: τα αντίγραφα μένουν στο userData', () => {
+  const s = sandbox();
+  assert.strictEqual(s.resolve({ cloudRoots: [s.root] }), s.legacy);
+  assert.ok(fs.statSync(s.legacy).isDirectory());
+  assert.ok(!fs.existsSync(s.target), 'δεν έπρεπε να φτιαχτεί φάκελος στα Έγγραφα');
+});
+
+test('Έγγραφα στο OneDrive: όσα είχαν πάει στα Έγγραφα γυρίζουν πίσω με την ώρα τους', () => {
+  const s = sandbox();
+  const when = new Date('2026-12-08T10:00:00Z');
+  s.put(s.target, 'katastixo-before-0.14.2-from-0.14.1.sqlite', 'πριν', when);
+  s.put(s.target, 'ημερήσιο-2026-12-08.sqlite', 'σήμερα', when);
+  s.put(s.legacy, 'ημερήσιο-2026-12-08.sqlite', 'άλλο', new Date('2026-12-01T10:00:00Z'));
+  assert.strictEqual(s.resolve({ cloudRoots: [path.join(s.root, 'x'), s.documents] }), s.legacy);
+  const names = fs.readdirSync(s.legacy).sort();
+  assert.strictEqual(names.length, 3, names.join());
+  assert.strictEqual(fs.readFileSync(path.join(s.legacy, 'katastixo-before-0.14.2-from-0.14.1.sqlite'), 'utf8'), 'πριν');
+  assert.ok(Math.abs(fs.statSync(path.join(s.legacy, 'katastixo-before-0.14.2-from-0.14.1.sqlite')).mtimeMs - when.getTime()) < 2000);
+  assert.ok(!fs.existsSync(s.target), 'ο φάκελος στα Έγγραφα έπρεπε να αδειάσει');
+});
+
+test('Έγγραφα εκτός OneDrive: ένας φάκελος με παρόμοιο όνομα δεν μετράει ως OneDrive', () => {
+  const s = sandbox();
+  assert.strictEqual(s.resolve({ cloudRoots: [path.join(s.root, 'Docu')] }), s.target);
+});
