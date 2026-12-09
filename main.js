@@ -67,23 +67,54 @@ const persistPhotos = () => writeDb(pdb, photosPath);
 
 // Backups live in Documents\Business Tools\Agrologio\Αντίγραφα (moved there from <userData>\backups on first use, see backup-location.js).
 // With --user-data-dir (tests) they stay inside that folder, so tests never write to the real Documents.
+// When Documents is synced by OneDrive they stay in <userData>\backups instead (the daily OneDrive copy is the one in the cloud).
+// backupDir() never throws: if the folder cannot be made it falls back to <userData>\backups, which is always writable
+// (the database itself lives there), so a locked or protected Documents folder can never stop the program from starting.
 let backupDirPath = null;
+const localBackups = () => path.join(app.getPath('userData'), 'backups');
 const backupDir = () => {
   if (!backupDirPath) {
     let documents = null;
     try { documents = app.getPath('documents'); } catch (e) { log('documents folder', e.message); }
-    backupDirPath = resolveBackupDir({ userData: app.getPath('userData'), documents, keepInUserData: app.commandLine.hasSwitch('user-data-dir'), log });
+    try { backupDirPath = resolveBackupDir({ userData: app.getPath('userData'), documents, keepInUserData: app.commandLine.hasSwitch('user-data-dir'), cloudRoots: oneDriveRoots(), log }); }
+    catch (e) { log('backups folder', e.code || e.message); backupDirPath = localBackups(); }
     log('backups in', backupDirPath);
   }
-  fs.mkdirSync(backupDirPath, { recursive: true });
+  try { fs.mkdirSync(backupDirPath, { recursive: true }); }
+  catch (e) { log('backups folder', backupDirPath, e.code || e.message); backupDirPath = localBackups(); try { fs.mkdirSync(backupDirPath, { recursive: true }); } catch (e2) { log('backups folder', backupDirPath, e2.code || e2.message); } }
   return backupDirPath;
 };
+// A backup that could not be made is never fatal: it is logged and the user is told once per run (after the window is up).
+let backupWarned = false, backupWarnWin = null, backupWarnPending = null;
+function warnBackup(what, err) {
+  log('backup failed:', what, err && (err.code || err.message));
+  if (SMOKE || backupWarned) return;
+  backupWarned = true;
+  backupWarnPending = { what, code: err && (err.code || err.message) || '' };
+  showBackupWarning();
+}
+function showBackupWarning() {
+  if (!backupWarnPending || !backupWarnWin || backupWarnWin.isDestroyed()) return;
+  const { what, code } = backupWarnPending; backupWarnPending = null;
+  dialog.showMessageBox(backupWarnWin, { type: 'warning', title: 'Αγρολόγιο', buttons: ['Εντάξει', 'Άνοιγμα φακέλου αντιγράφων'], defaultId: 0, cancelId: 0,
+    message: 'Δεν έγινε ' + what + '.',
+    detail: 'Τα στοιχεία σου είναι ασφαλή και το πρόγραμμα δουλεύει κανονικά. Δεν γράφτηκε μόνο το αντίγραφο στον φάκελο:\n' + backupDir() +
+      (code ? '\n\nΑιτία: ' + code : '') + '\n\nΣυνήθως φταίει το OneDrive που κρατάει το αρχείο ή η «Ελεγχόμενη πρόσβαση σε φακέλους» του Windows Defender. Θα ξαναδοκιμάσει σε μία ώρα.' })
+    .then(r => { if (r.response === 1) shell.openPath(backupDir()); }).catch(() => {});
+}
 const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; };
 // Copy the current file into backups/ under `prefix-…`; keep the newest `keep` copies of that kind only (never touches other files).
+// If the backups folder refuses the copy (OneDrive lock, Controlled Folder Access), it goes to <userData>\backups instead.
 function backupFile(prefix, name, keep) {
   if (!fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0) return;
-  const dir = backupDir();
-  fs.copyFileSync(dbPath, path.join(dir, `${prefix}-${name}.sqlite`));
+  let dir = backupDir();
+  try { fs.copyFileSync(dbPath, path.join(dir, `${prefix}-${name}.sqlite`)); }
+  catch (e) {
+    if (path.resolve(dir) === path.resolve(localBackups())) throw e;
+    log('backup copy', dir, e.code || e.message, '- trying', localBackups());
+    dir = localBackups(); fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(dbPath, path.join(dir, `${prefix}-${name}.sqlite`));
+  }
   const mine = fs.readdirSync(dir).filter(f => f.startsWith(prefix + '-') && f.endsWith('.sqlite')).map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
   for (const o of mine.slice(keep)) fs.rmSync(path.join(dir, o.f), { force: true });
 }
@@ -93,6 +124,7 @@ function backupFile(prefix, name, keep) {
 const cloudCfgPath = () => path.join(app.getPath('userData'), 'cloud.json');
 function cloudCfg() { try { const c = JSON.parse(fs.readFileSync(cloudCfgPath(), 'utf8')); return c && typeof c === 'object' ? c : {}; } catch { return {}; } }
 function cloudSave(c) { try { fs.writeFileSync(cloudCfgPath(), JSON.stringify(c)); } catch (e) { log('cloud cfg', e.code || e.message); } }
+function oneDriveRoots() { return ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'].map(k => process.env[k]).filter(Boolean); }
 function oneDriveDir() { for (const k of ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial']) { const d = process.env[k]; try { if (d && fs.statSync(d).isDirectory()) return d; } catch {} } return null; }
 function cloudDir(c = cloudCfg()) { if (c.dir) return c.dir; const o = oneDriveDir(); return o ? path.join(o, 'Αγρολόγιο') : null; }
 const CLOUD_PREFIX = 'Αγρολόγιο-';
@@ -126,7 +158,7 @@ const cloudOn = c => c.on ?? !!oneDriveDir();
 function cloudCopy() {
   const c = cloudCfg(); if (!cloudOn(c) || SMOKE) return;
   const dir = cloudDir(c); if (!dir || !fs.existsSync(dbPath) || fs.statSync(dbPath).size === 0) return;
-  for (const f of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) if (f.startsWith(CLOUD_PREFIX) && f.endsWith('.tmp')) fs.rmSync(path.join(dir, f), { force: true });
+  for (const f of (() => { try { return fs.readdirSync(dir); } catch { return []; } })()) if (f.startsWith(CLOUD_PREFIX) && f.endsWith('.tmp')) { try { fs.rmSync(path.join(dir, f), { force: true }); } catch {} }
   try {
     fs.mkdirSync(dir, { recursive: true });
     const dest = path.join(dir, `${CLOUD_PREFIX}${stamp().slice(0, 10)}.sqlite`), tmp = dest + '.tmp';
@@ -164,7 +196,7 @@ async function recoverDb() {
   // A finished write that was not yet renamed (power cut between the two steps) is the newest copy there is.
   const cands = [];
   try { const t = dbPath + '.tmp'; if (fs.existsSync(t)) cands.push({ file: t, t: fs.statSync(t).mtimeMs, tmp: true }); } catch {}
-  cands.push(...fs.readdirSync(dir).filter(f => f.endsWith('.sqlite')).map(f => ({ file: path.join(dir, f), t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t));
+  try { cands.push(...fs.readdirSync(dir).filter(f => f.endsWith('.sqlite')).map(f => ({ file: path.join(dir, f), t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t)); } catch (e) { log('backups list', e.code || e.message); }
   for (const c of cands) {
     const d = tryOpen(c.file); if (!d) continue;
     const when = new Date(c.t).toLocaleString('el-GR');
@@ -196,9 +228,9 @@ async function openDb() {
   openPhotos(); movePhotosOut();
   // An empty database is never copied over a daily backup (it would push a good copy out).
   const hasData = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0] > 0;
-  if (hasData) { try { backupFile('ημερήσιο', stamp().slice(0, 10), 7); copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch {} cloudCopy(); }
+  if (hasData) { try { backupFile('ημερήσιο', stamp().slice(0, 10), 7); copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch (e) { warnBackup('το ημερήσιο αντίγραφο ασφαλείας', e); } cloudCopy(); }
   // The program may stay open for days: refresh the day's copy every hour and on exit too.
-  const daily = () => { try { const n = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0]; if (n > 0) { backupFile('ημερήσιο', stamp().slice(0, 10), 7); try { copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch (e) { log('photos backup', e.code || e.message); } cloudCopy(); } } catch (e) { log('daily backup', e.code || e.message); } };
+  const daily = () => { try { const n = db.exec('SELECT (SELECT count(*) FROM fields) + (SELECT count(*) FROM entries)')[0].values[0][0]; if (n > 0) { backupFile('ημερήσιο', stamp().slice(0, 10), 7); try { copyPhotosTo(path.join(backupDir(), BACKUP_PHOTOS)); } catch (e) { log('photos backup', e.code || e.message); } cloudCopy(); } } catch (e) { warnBackup('το ημερήσιο αντίγραφο ασφαλείας', e); } };
   if (!SMOKE) { setInterval(daily, 60 * 60 * 1000).unref?.(); app.on('before-quit', daily); }
   return true;
 }
@@ -236,7 +268,8 @@ function createSchema() {
 function backupOnNewVersion() {
   const row = db.exec("SELECT value FROM meta WHERE key = 'app_version'")[0];
   const prev = row && row.values[0][0], now = app.getVersion();
-  if (prev !== now) backupFile('katastixo-before', `${now}-from-${prev || 'old'}`, 5);
+  // Never fatal: a failed copy here used to stop the program from opening after an update.
+  if (prev !== now) { try { backupFile('katastixo-before', `${now}-from-${prev || 'old'}`, 5); } catch (e) { warnBackup('το αντίγραφο ασφαλείας πριν από την ενημέρωση', e); } }
   db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('app_version', ?)", [now]);
 }
 
@@ -436,6 +469,7 @@ function createWindow() {
   // The first event is only Windows asking, and the user may still cancel; the second one is final.
   win.on('query-session-end', () => flow?.systemShutdown(false));
   win.on('session-end', () => flow?.systemShutdown(true));
+  win.webContents.once('did-finish-load', () => { backupWarnWin = win; showBackupWarning(); });
   win.loadURL(APP_ORIGIN + '/index.html');
   return win;
 }

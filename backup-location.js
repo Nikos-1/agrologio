@@ -57,14 +57,31 @@ function migrate(legacy, target, log) {
   return true;
 }
 
-function resolveBackupDir({ userData, documents, keepInUserData = false, log = () => {} }) {
+// true όταν ο φάκελος είναι μέσα σε έναν από τους φακέλους του OneDrive (π.χ. Έγγραφα με «Αντίγραφο ασφαλείας φακέλων»).
+function insideAny(dir, roots) {
+  const norm = p => path.resolve(p).replace(/[\\/]+$/, '').toLowerCase();
+  const d = norm(dir);
+  return roots.filter(Boolean).some(r => { const x = norm(r); return d === x || d.startsWith(x + path.sep) || d.startsWith(x + '/') || d.startsWith(x + '\\'); });
+}
+
+// cloudRoots: οι φάκελοι του OneDrive. Αν τα Έγγραφα συγχρονίζονται, τα αντίγραφα μένουν στο <userData>\backups:
+// αλλιώς ανεβαίνουν δύο φορές (υπάρχει ήδη το ημερήσιο αντίγραφο στο OneDrive) και, όταν είναι «μόνο online»,
+// δεν ανοίγουν χωρίς ίντερνετ τη στιγμή που χρειάζονται. Όσα είχαν ήδη πάει στα Έγγραφα γυρίζουν πίσω με τον ίδιο έλεγχο.
+function resolveBackupDir({ userData, documents, keepInUserData = false, cloudRoots = [], log = () => {} }) {
   const legacy = path.join(userData, 'backups');
   const keepLegacy = () => { fs.mkdirSync(legacy, { recursive: true }); return legacy; };
   if (keepInUserData || !documents) return keepLegacy();
   const target = path.join(documents, ...SUBFOLDERS);
+  if (insideAny(documents, cloudRoots)) {
+    keepLegacy();
+    if (!fs.existsSync(target)) return legacy;
+    log('backups: τα Έγγραφα είναι στο OneDrive, τα αντίγραφα γυρίζουν στο', legacy);
+    // Αν η επιστροφή δεν ολοκληρωθεί, όλα μένουν στα Έγγραφα (εκεί είναι πλήρη) και ξαναδοκιμάζει στην επόμενη εκκίνηση.
+    return migrate(target, legacy, log) ? legacy : target;
+  }
   try { fs.mkdirSync(target, { recursive: true }); }
   catch (e) { log('backups: δεν φτιάχνεται ο φάκελος στα Έγγραφα, μένουν στον παλιό', e.code || e.message); return keepLegacy(); }
   return migrate(legacy, target, log) ? target : keepLegacy();
 }
 
-module.exports = { resolveBackupDir, SUBFOLDERS };
+module.exports = { resolveBackupDir, insideAny, SUBFOLDERS };
