@@ -96,6 +96,7 @@ $script:held = $false        # ζητήθηκε τερματισμός όσο έ
 $script:marked = $false      # υπάρχει το δικό μας «installing.json»
 $script:waitingSince = $null
 $script:appArgs = @()        # οι διακόπτες με τους οποίους άνοιξε το πρόγραμμα, για να ξανανοίξει με τους ίδιους
+$script:stepping = $false    # ένα βήμα τρέχει ήδη (δες Invoke-Step)
 
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object System.Windows.Forms.Form
@@ -283,6 +284,16 @@ function Step-Window {
   if (-not $alive -or ((Get-Date) - $script:waitingSince).TotalSeconds -gt 60) { Start-Installer $status }
 }
 
+# Ένα βήμα τη φορά. Το Start-Process του εγκαταστάτη περιμένει το «Ναι» του UAC και στο μεταξύ τα Windows
+# συνεχίζουν να στέλνουν τους χτύπους του χρονομέτρου. Χωρίς αυτόν τον έλεγχο κάθε χτύπος ξεκινούσε ξανά τον
+# εγκαταστάτη μέσα στον προηγούμενο, ώσπου το PowerShell σταματούσε με «call depth overflow».
+function Invoke-Step {
+  if ($script:stepping) { return }
+  $script:stepping = $true
+  try { Step-Window } catch { Write-Log "error $($_.Exception.Message)" }
+  finally { $script:stepping = $false }
+}
+
 $first = Read-Status
 if ($first -and $first.phase -eq 'cancelled') {
   Remove-Item -LiteralPath $StatusFile -Force -ErrorAction SilentlyContinue
@@ -291,7 +302,7 @@ if ($first -and $first.phase -eq 'cancelled') {
 
 $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 300
-$timer.Add_Tick({ try { Step-Window } catch { Write-Log "error $($_.Exception.Message)" } })
+$timer.Add_Tick({ Invoke-Step })
 
 $button.Add_Click({ Write-Log "button $script:screen"; if ($script:screen -eq 'download') { Close-Window 10 } else { Close-Window $script:code } })
 $form.Add_FormClosing({
@@ -313,7 +324,7 @@ $form.Add_FormClosing({
   elseif ($script:screen -eq 'install') { $e.Cancel = $true }   # η εγκατάσταση δεν διακόπτεται
 })
 $form.Add_Shown({
-  try { Step-Window } catch { Write-Log "error $($_.Exception.Message)" }
+  Invoke-Step
   try { [IO.File]::WriteAllText($ShownFile, '') } catch { Write-Log "error $($_.Exception.Message)" }
   $form.Activate()
   $null = Initialize-Native
