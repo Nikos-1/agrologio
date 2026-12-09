@@ -277,3 +277,24 @@ test('no installer starts once Windows asks the window to close', opts, () =>
     assert.strictEqual(fs.existsSync(argsFile(dir)), false, 'ξεκίνησε εγκαταστάτης σε τερματισμό');
     assert.match(logOf(dir), /shutdown, not installing/);
   }));
+
+// Το UAC: το Start-Process περιμένει το «Ναι» και στο μεταξύ το παράθυρο δέχεται μηνύματα (και χτύπους του χρονομέτρου).
+// Εδώ το «περιμένει» γίνεται με DoEvents για 8 δευτερόλεπτα πριν από την εκκίνηση. Ο εγκαταστάτης πρέπει να τρέξει μία φορά
+// και το παράθυρο να μη σταματήσει με «call depth overflow».
+test('a slow UAC prompt does not start the installer again or overflow', opts, async () => {
+  const slowUac = fs.readFileSync(SCRIPT, 'utf8').replace('$script:installer = Start-Process',
+    '$until = (Get-Date).AddSeconds(8); while ((Get-Date) -lt $until) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }\n    $script:installer = Start-Process');
+  assert.notStrictEqual(slowUac, fs.readFileSync(SCRIPT, 'utf8'), 'δεν βρέθηκε η εκκίνηση του εγκαταστάτη στο script');
+  const dir = folder(), app = fakeApp();
+  const w = openUpdateWindow({ ...BASE, phase: 'install' }, { appName: 'Αγρολόγιο', appPath: fakeProgram(dir), dir, pid: app.pid, scriptSource: slowUac, timeoutMs: 60000 });
+  try {
+    assert.strictEqual(await w.shown, true, 'το παράθυρο δεν άνοιξε: ' + logOf(dir));
+    w.send({ ...BASE, phase: 'install', installer: fakeInstaller(dir), args: ['--updated', '/S'] });
+    app.kill();
+    assert.strictEqual(await within(w.closed, 60000), 'exit', 'το παράθυρο δεν έκλεισε: ' + logOf(dir));
+    const runs = read(argsFile(dir)).split(/\r?\n/).filter(l => l.includes('/S'));
+    assert.strictEqual(runs.length, 1, 'ο εγκαταστάτης έτρεξε ' + runs.length + ' φορές: ' + logOf(dir));
+    assert.match(logOf(dir), /^\S+ installed\r?$/m);
+    assert.doesNotMatch(logOf(dir), / error /);
+  } finally { app.kill(); }
+});
