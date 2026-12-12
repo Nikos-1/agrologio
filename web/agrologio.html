@@ -1957,10 +1957,11 @@ function renderVeh(){const el=$('#vehBody');if(!el)return;if(document.activeElem
   ${ms.length?Object.entries(VTYPES).map(([k,t])=>{const list=ms.filter(m=>m.type===k);return list.length?`<h3 class="label">${t.many}</h3><div class="grid">${list.map(vehCardHtml).join('')}</div>`:''}).join(''):
    `<div class="card empty"><p>Πρόσθεσε τα οχήματα, τα παρελκόμενα και τα εργαλεία σου, όσα έχεις. Σε καθένα γράφεις συντηρήσεις, σέρβις, ζημιές, καύσιμα και λιπαντικά. Τα έξοδα μοιράζονται στα αγροτεμάχια ανά στρέμμα, όπως το πετρέλαιο, και εδώ βλέπεις πόσο κόστισε το καθένα.</p></div>`}`;
   labelCells(el);const ys=$('#vehYearSel');if(ys)ys.onchange=()=>{vehYear=+ys.value;renderVeh()}}
-function vehFormOpen(type,id){const m=id?S.extra.get(id):{type};const t=vType(m);const f=$('#vForm');$('#vrForm').hidden=true;f.hidden=false;f.dataset.id=id||'';f.dataset.type=t;
+function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})}:{type};const t=vType(m);const f=$('#vForm');$('#vrForm').hidden=true;f.hidden=false;f.dataset.id=id||'';f.dataset.type=t;
   const meterSel=`<label class="f">Μετρητής<select id="vMeter"><option value="hours"${m.meter!=='km'?' selected':''}>Ώρες</option><option value="km"${m.meter==='km'?' selected':''}>Χιλιόμετρα</option></select></label>`;
   f.innerHTML=`<h2>${id?'Αλλαγή':'Νέο'}: ${VTYPES[t].name.toLowerCase()}</h2><form id="vfForm"><div class="fields">
     <label class="f">Όνομα<input id="vName" required value="${esc(m.name||'')}" placeholder="π.χ. ${VTYPES[t].hint}"></label>
+    ${id?`<label class="f">Είδος<select id="vType">${Object.entries(VTYPES).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x.name}</option>`).join('')}</select></label>`:''}
     ${t==='attach'?`<label class="f">Μπαίνει σε<select id="vOn">${vehOpts(m.on,['vehicle'])}</select></label>`:meterSel}
     <label class="f">Κόστος ανά ώρα (€)<input id="vRate" type="number" min="0" step="any" inputmode="decimal" value="${num(m.rate)||''}" placeholder="Προαιρετικά"></label>
     ${t==='attach'?'':`<label class="f"><span id="vEveryU">Σέρβις κάθε (${m.meter==='km'?'χλμ.':'ώρες'})</span><input id="vEvery" type="number" min="0" step="any" inputmode="decimal" value="${num(m.every)||''}" placeholder="Προαιρετικά"></label>
@@ -1968,6 +1969,7 @@ function vehFormOpen(type,id){const m=id?S.extra.get(id):{type};const t=vType(m)
     ${t==='vehicle'?`<label class="f">Ασφάλεια λήγει<input id="vIns" type="date" value="${esc(m.insEnd||'')}"></label><label class="f">ΚΤΕΟ λήγει<input id="vKto" type="date" value="${esc(m.ktoEnd||'')}"></label>`:''}
     <label class="f" style="grid-column:1/-1">Σημείωση<input id="vNote" value="${esc(m.note||'')}" placeholder="Προαιρετικά, π.χ. πινακίδα, μοντέλο"></label>
   </div><div class="row"><button class="primary" type="submit">Αποθήκευση</button><button type="button" data-act="vCancel">Ακύρωση</button></div></form>`;
+  const vt=$('#vType');if(vt)vt.onchange=()=>{const nm=$('#vName').value;vehFormOpen(vt.value,id);$('#vName').value=nm};
   const ms=$('#vMeter');if(ms)ms.onchange=()=>{$('#vEveryU').textContent=`Σέρβις κάθε (${ms.value==='km'?'χλμ.':'ώρες'})`};
   $('#vfForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#vName').value.trim();if(!name){toast('Γράψε όνομα');return}const old=id?S.extra.get(id):null;document.activeElement?.blur();
     const d={...(old||{}),kind:'machine',fieldId:'__mach',type:t,date:old?.date||today(),name,rate:num($('#vRate').value)||0,note:$('#vNote').value.trim(),createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
