@@ -645,8 +645,16 @@ const SALE_KINDS=new Set(['oil','olives','grapes','produce']);
 // Spray and fertiliser record: tasks that put a product on the field.
 const isSprayTask=t=>/Ψεκασ|Λίπανσ|Θειάφ|Ζιζανιοκτ|Χορτοκτ|Δακοπαγ|Λίπασμ|Φυτοφάρμ/i.test(t||'');
 const PROD_UNITS=['ml','γρ.','λίτρα','κιλά'];
-const prodTotal=(p,str)=>num(p.dose)*num(str);
-const prodTxt=(p,str)=>`${p.type==='fert'?'Λίπασμα':'Φάρμακο'}: ${p.name}${p.active?' ('+p.active+')':''}${num(p.dose)?` · ${nf.format(num(p.dose))} ${p.unit||''}/στρ.${num(str)?` · σύνολο ${nf.format(r1(prodTotal(p,str)))} ${p.unit||''}`:''}`:''}${p.target?' · για '+p.target:''}${num(p.phi)?` · ${num(p.phi)} ημέρες πριν τη συγκομιδή`:''}${p.licence?' · άδεια '+p.licence:''}`;
+// The quantity put on the field: the total that was typed (since 0.16.1), else the dose per στρέμμα × the στρέμματα.
+const prodTotal=(p,str)=>num(p.total)>0?num(p.total):num(p.dose)*num(str);
+const prodDose=(p,str)=>num(p.total)>0?(num(str)?num(p.total)/num(str):0):num(p.dose);
+// Per tree or vine: the plants of the area that was treated (all of them when the whole field was).
+const plantsOn=(f,str)=>{if(!f||CROPS[f.crop]?.noPlants||!num(f.plants))return 0;const all=num(f.stremmata);return num(f.plants)*(all&&num(str)?Math.min(1,num(str)/all):1)};
+const prodPerPlant=(p,str,f)=>{const n=plantsOn(f,str);return n?prodTotal(p,str)/n:null};
+// A small amount reads better in grams or ml (0,25 κιλά → 250 γρ.).
+const qtyTxt=(v,u)=>{v=num(v);if(v>0&&v<1&&(u==='κιλά'||u==='λίτρα'))return `${nf.format(Math.round(v*1000))} ${u==='κιλά'?'γρ.':'ml'}`;return `${(v<10?nfq:nf).format(v<10?Math.round(v*100)/100:r1(v))} ${u||''}`};
+const nfq=new Intl.NumberFormat('el-GR',{maximumFractionDigits:2});
+const prodTxt=(p,str,f)=>{const pp=f?prodPerPlant(p,str,f):null;return `${p.type==='fert'?'Λίπασμα':'Φάρμακο'}: ${p.name}${p.active?' ('+p.active+')':''}${prodTotal(p,str)?`${num(str)?` · σύνολο ${qtyTxt(prodTotal(p,str),p.unit)}`:''} · ${qtyTxt(prodDose(p,str),p.unit)}/στρ.${pp?` · ${qtyTxt(pp,p.unit)} ανά ${CROPS[f.crop].plant1}`:''}`:''}${p.target?' · για '+p.target:''}${num(p.phi)?` · ${num(p.phi)} ημέρες πριν τη συγκομιδή`:''}${p.licence?' · άδεια '+p.licence:''}`};
 // myDIESEL started on 1/11/2026; later years count from 1 January.
 const dieselFrom=y=>y===2026?'2026-11-01':`${y}-01-01`;
 function dieselUsed(y){const from=dieselFrom(y),to=`${y}-12-31`;let l=0;for(const e of S.entries.values())if(e.date>=from&&e.date<=to)for(const x of e.lines||[])if(x.cat==='diesel')l+=num(x.qty);return r1(l)}
@@ -1078,7 +1086,7 @@ function logDetail(e){const id=e.id;
     return `<div class="dline"><span>${esc(c.name)}${l.worker?' · '+esc(l.worker):''}${l.machine?' · '+esc(S.extra.get(l.machine)?.name||'μηχάνημα'):''}${l.attach?' + '+esc(S.extra.get(l.attach)?.name||'παρελκόμενο'):''}</span><span class="dq">${l.qty?`${nf.format(num(l.qty))} ${esc(c.unit)} × ${eur2.format(num(l.price))}`:''}</span><span class="num">${eur2.format(num(l.amount))}</span><span class="acts"><button type="button" class="iconbtn" data-act="ledit" data-id="${id}" data-i="${i}" title="Αλλαγή" aria-label="Αλλαγή">${PEN}</button>${binBtn(i,'ldel',i)}</span></div>`}).join('')||'<p class="note">Δεν έχει εγγραφές εξόδων.</p>';
   const hCrop=HARVEST.has(e.task)?S.fields.get(e.fieldId)?.crop:'',hEst=hCrop==='olive'||hCrop==='vine';
   const extra=[e.kgFruit?`${kgf(num(e.kgFruit),hEst)} κιλά καρπού${hCrop==='olive'?' (εκτίμηση· τα πραγματικά είναι της άλεσης)':hEst?' (εκτίμηση)':''}`:'',e.kgOil?`${kgf(num(e.kgOil),hEst)} κιλά λαδιού`:'',e.millKeptKg?`κράτηση ελαιουργείου ${nf.format(num(e.millKeptKg))} κ.${e.millPct?` (${nf.format(e.millPct)}%)`:''}`:'',MILL.has(e.task)?`υπόλοιπο ${nf.format(num(e.kgOil)-num(e.millKeptKg))} κ.`:'',e.homeKg?`σπίτι ${nf.format(num(e.homeKg))} κ.`:'',MILL.has(e.task)?`σε φύλαξη ${nf.format(num(e.storedKg))} κ.`:'',e.note?esc(e.note):''].filter(Boolean).join(' · ');
-  return `<div class="detail">${rows}${e.kind!=='income'&&(e.lines||[]).length?`<div class="dline dtotal"><span>Σύνολο</span><span></span><span class="num">${eur2.format(entryCost(e))}</span><span></span></div>`:''}${extra?`<p class="note">${extra}</p>`:''}${(e.products||[]).map(p=>`<p class="note">🧪 ${esc(prodTxt(p,sprayStrOf(e)))}</p>`).join('')}${e.buyer||e.invoice?`<p class="note">${e.buyer?'Αγοραστής: '+esc(e.buyer):''}${e.buyer&&e.invoice?' · ':''}${e.invoice?'Παραστατικό: '+esc(e.invoice):''}</p>`:''}${e.damage?`<p class="note">Ζημιά: ${esc(e.damage.cause||'')}${num(e.damage.pct)?' · '+nf.format(num(e.damage.pct))+' %':''}${e.damage.decl?' · δήλωση '+esc(e.damage.decl):''}</p>`:''}${e.subsidyType?`<p class="note">Είδος ενίσχυσης: ${esc(SUB_NAME[e.subsidyType]||'')}</p>`:''}${e.decl?`<p class="note">Δήλωση ΕΛΓΑ: ${esc(e.decl)}</p>`:''}${e.unpaid?`<p class="note">Δεν έχει πληρωθεί ακόμα${e.party?' · '+esc(e.party):''}</p>`:e.paidDate?`<p class="note">Πληρώθηκε ${fmtDate(e.paidDate)}${e.party?' · '+esc(e.party):''}</p>`:''}${(e.lines||[]).some(l=>l.fromStock)?'<p class="note">Τα έξοδα φαρμάκων και λιπασμάτων από την αποθήκη υπολογίστηκαν μόνα τους.</p>':''}${e.photos?.length?`<p><button type="button" data-act="photoView" data-arg="entry:${id}">📷 ${plural(e.photos.length,'φωτογραφία','φωτογραφίες')}</button></p>`:''}
+  return `<div class="detail">${rows}${e.kind!=='income'&&(e.lines||[]).length?`<div class="dline dtotal"><span>Σύνολο</span><span></span><span class="num">${eur2.format(entryCost(e))}</span><span></span></div>`:''}${extra?`<p class="note">${extra}</p>`:''}${(e.products||[]).map(p=>`<p class="note">🧪 ${esc(prodTxt(p,sprayStrOf(e),S.fields.get(e.fieldId)))}</p>`).join('')}${e.buyer||e.invoice?`<p class="note">${e.buyer?'Αγοραστής: '+esc(e.buyer):''}${e.buyer&&e.invoice?' · ':''}${e.invoice?'Παραστατικό: '+esc(e.invoice):''}</p>`:''}${e.damage?`<p class="note">Ζημιά: ${esc(e.damage.cause||'')}${num(e.damage.pct)?' · '+nf.format(num(e.damage.pct))+' %':''}${e.damage.decl?' · δήλωση '+esc(e.damage.decl):''}</p>`:''}${e.subsidyType?`<p class="note">Είδος ενίσχυσης: ${esc(SUB_NAME[e.subsidyType]||'')}</p>`:''}${e.decl?`<p class="note">Δήλωση ΕΛΓΑ: ${esc(e.decl)}</p>`:''}${e.unpaid?`<p class="note">Δεν έχει πληρωθεί ακόμα${e.party?' · '+esc(e.party):''}</p>`:e.paidDate?`<p class="note">Πληρώθηκε ${fmtDate(e.paidDate)}${e.party?' · '+esc(e.party):''}</p>`:''}${(e.lines||[]).some(l=>l.fromStock)?'<p class="note">Τα έξοδα φαρμάκων και λιπασμάτων από την αποθήκη υπολογίστηκαν μόνα τους.</p>':''}${e.photos?.length?`<p><button type="button" data-act="photoView" data-arg="entry:${id}">📷 ${plural(e.photos.length,'φωτογραφία','φωτογραφίες')}</button></p>`:''}
     <div class="row dentry"><button type="button" data-act="edit" data-id="${id}">${PEN} Αλλαγή</button>${e.kind!=='income'&&!HARVEST.has(e.task)&&!MILL.has(e.task)||e.kind==='income'?`<button type="button" data-act="repeat" data-id="${id}" title="Νέα καταχώριση με τα ίδια στοιχεία και σημερινή ημερομηνία">↻ Επανάληψη</button>`:''}${e.unpaid?`<button type="button" data-act="paid" data-arg="${id}">Πληρώθηκε</button>`:''}${sure('e')?`<button type="button" class="danger sure" data-act="del" data-id="${id}">Σίγουρα; Διαγραφή καταχώρισης</button>`:`<button type="button" class="danger" data-act="del" data-id="${id}">${BIN} Διαγραφή</button>`}</div></div>`}
 async function logAction(ev){const b=ev.target.closest('[data-act]');if(!b)return;const {act,id}=b.dataset;const i=+b.dataset.i;const e=S.entries.get(id);
   try{
@@ -1563,10 +1571,10 @@ function renderReports(){
 function sprayRows(st){const keys=new Set(st.map(s=>s.fieldId+'|'+s.season));const out=[];
   for(const e of entriesSorted().slice().reverse()){if(!e.products?.length||!keys.has(e.fieldId+'|'+e.season))continue;const f=S.fields.get(e.fieldId);if(!f)continue;
     for(const p of e.products){let safe='';if(p.type==='chem'&&num(p.phi)){const t=new Date(e.date);t.setDate(t.getDate()+num(p.phi));safe=localIso(t)}
-      const str=sprayStrOf(e);out.push({e,f,p,str,total:r1(prodTotal(p,str)),safe})}}return out}
+      const str=sprayStrOf(e);out.push({e,f,p,str,total:Math.round(prodTotal(p,str)*1000)/1000,dose:prodDose(p,str),pp:prodPerPlant(p,str,f),safe})}}return out}
 function sprayCardHtml(st){const rows=sprayRows(st),n=rows.length;
   // What the electronic record (from 1/1/2027) needs and is still missing.
-  const miss=[['χωρίς αριθμό ΕΑΕ ή ΚΑΕΚ στο αγροτεμάχιο',r=>!parcelId(r.f)],['χωρίς το ποιος ψέκασε',r=>!r.e.sprayWho],['χωρίς δόση',r=>!num(r.p.dose)],['φυτοφάρμακα χωρίς αριθμό άδειας',r=>r.p.type==='chem'&&!r.p.licence]].map(([t,fn])=>[t,rows.filter(fn).length]).filter(([,k])=>k);
+  const miss=[['χωρίς αριθμό ΕΑΕ ή ΚΑΕΚ στο αγροτεμάχιο',r=>!parcelId(r.f)],['χωρίς το ποιος ψέκασε',r=>!r.e.sprayWho],['χωρίς ποσότητα',r=>!r.total],['φυτοφάρμακα χωρίς αριθμό άδειας',r=>r.p.type==='chem'&&!r.p.licence]].map(([t,fn])=>[t,rows.filter(fn).length]).filter(([,k])=>k);
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Βιβλίο ψεκασμών και λιπάνσεων</h2><div class="row"><button type="button" data-act="sprayPdf"${n?'':' disabled'}>PDF</button><button type="button" data-act="sprayXlsx"${n?'':' disabled'}>Excel</button></div></div>
     <p class="note">${n?`${plural(n,'εφαρμογή προϊόντος','εφαρμογές προϊόντων')} για τις χρονιές που δείχνει η αναφορά. Ημερομηνία και ώρα, αγροτεμάχιο με αριθμό ΕΑΕ ή ΚΑΕΚ, στρέμματα που ψεκάστηκαν, ποιος ψέκασε, προϊόν, δραστική ουσία, αριθμός άδειας, δόση, ποσότητα και πότε επιτρέπεται η συγκομιδή.`+(miss.length?`</p><p class="note neg">Λείπουν στοιχεία: ${miss.map(([t,k])=>`${k} ${t}`).join(', ')}. ${today()<'2027-01-01'?'Συμπλήρωσέ τα πριν το βιβλίο γίνει ηλεκτρονικό (1/1/2027).':'Τα ζητάει το ηλεκτρονικό βιβλίο.'}`:''):'Δεν υπάρχουν ακόμα προϊόντα. Όταν καταχωρίζεις ψεκασμό ή λίπανση, γράψε τι ρίχτηκε στο «Βιβλίο ψεκασμών και λιπάνσεων» της καταχώρισης.'}</p></div>`}
 function vatHtml(){const ys=vatYears();if(!ys.length)return '';const pct=num(S.settings.vatPct??6);
@@ -1581,14 +1589,14 @@ async function exportSprayPdf(){if(!window.jspdf?.jsPDF){toast('Η βιβλιο�
   doc.text('Βιβλίο ψεκασμών και λιπάνσεων',14,18);doc.setFont('DV','normal');doc.setFontSize(9.5);doc.setTextColor(93,104,88);doc.text(`${repLabel(sel,st)} · ${new Date().toLocaleDateString('el-GR')}`,14,24.5);doc.setTextColor(28,35,24);
   doc.autoTable({startY:30,styles:{font:'DV',fontSize:8.5,cellPadding:1.6},headStyles:{fillColor:[63,90,31],textColor:255,fontStyle:'bold'},margin:{left:10,right:10},rowPageBreak:'avoid',
     head:[['Ημερομηνία','Αγροτεμάχιο','ΕΑΕ / ΚΑΕΚ','Καλλιέργεια','Στρ. που ψεκάστ.','Ποιος','Είδος','Εμπορικό όνομα','Δραστική ουσία','Αρ. άδειας','Δόση / στρ.','Σύνολο','Για','Ημέρες','Συγκομιδή από']],
-    body:rows.map(r=>[fmtDate(r.e.date)+(r.e.sprayTime?' '+r.e.sprayTime:''),r.f.name,parcelId(r.f),CROPS[r.f.crop].name,nf.format(r.str),r.e.sprayWho||'',r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο',r.p.name||'',r.p.active||'',r.p.licence||'',num(r.p.dose)?nf.format(num(r.p.dose))+' '+(r.p.unit||''):'',r.total?nf.format(r.total)+' '+(r.p.unit||''):'',r.p.target||'',num(r.p.phi)||'',r.safe?fmtDate(r.safe):''])});
+    body:rows.map(r=>[fmtDate(r.e.date)+(r.e.sprayTime?' '+r.e.sprayTime:''),r.f.name,parcelId(r.f),CROPS[r.f.crop].name,nf.format(r.str),r.e.sprayWho||'',r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο',r.p.name||'',r.p.active||'',r.p.licence||'',r.dose?qtyTxt(r.dose,r.p.unit):'',r.total?qtyTxt(r.total,r.p.unit):'',r.p.target||'',num(r.p.phi)||'',r.safe?fmtDate(r.safe):''])});
   if(await saveFile(`Agrologio_psekasmoi_${today()}.pdf`,doc.output('blob')))toast('Το PDF αποθηκεύτηκε')}
 async function exportSprayXlsx(){if(typeof XLSX==='undefined'){toast('Η βιβλιοθήκη Excel δεν φόρτωσε');return}
   const rows=sprayRows(filteredStats($('#repSeason').value||''));if(!rows.length){toast('Δεν υπάρχουν προϊόντα για αυτή τη χρονιά');return}
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(sprayXRows(rows));XLSX.utils.book_append_sheet(wb,ws,'Ψεκασμοί-Λιπάνσεις');
   if(await saveFile(`Agrologio_psekasmoi_${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])))toast('Το Excel αποθηκεύτηκε')}
 const parcelId=f=>[f.eaeNo,f.kaek].filter(Boolean).join(' / ');
-const sprayXRows=rows=>rows.map(r=>({'Ημερομηνία':fmtDate(r.e.date),'Ώρα':r.e.sprayTime||'','Αγροτεμάχιο':r.f.name,'Αρ. αγροτεμαχίου ΕΑΕ':r.f.eaeNo||'','ΚΑΕΚ':r.f.kaek||'','Καλλιέργεια':CROPS[r.f.crop].name,'Στρέμματα που ψεκάστηκαν':r.str,'Εκτάρια':Math.round(r.str/10*1000)/1000,'Ποιος ψέκασε':r.e.sprayWho||'','Είδος':r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο','Εμπορικό όνομα':r.p.name||'','Δραστική ουσία':r.p.active||'','Αρ. άδειας':r.p.licence||'','Δόση ανά στρέμμα':num(r.p.dose)||'','Μονάδα':r.p.unit||'','Συνολική ποσότητα':r.total||'','Για':r.p.target||'','Ημέρες πριν τη συγκομιδή':num(r.p.phi)||'','Συγκομιδή από':r.safe?fmtDate(r.safe):'','Σημείωση':r.e.note||''}));
+const sprayXRows=rows=>rows.map(r=>({'Ημερομηνία':fmtDate(r.e.date),'Ώρα':r.e.sprayTime||'','Αγροτεμάχιο':r.f.name,'Αρ. αγροτεμαχίου ΕΑΕ':r.f.eaeNo||'','ΚΑΕΚ':r.f.kaek||'','Καλλιέργεια':CROPS[r.f.crop].name,'Στρέμματα που ψεκάστηκαν':r.str,'Εκτάρια':Math.round(r.str/10*1000)/1000,'Ποιος ψέκασε':r.e.sprayWho||'','Είδος':r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο','Εμπορικό όνομα':r.p.name||'','Δραστική ουσία':r.p.active||'','Αρ. άδειας':r.p.licence||'','Δόση ανά στρέμμα':r.dose?Math.round(r.dose*1000)/1000:'','Μονάδα':r.p.unit||'','Συνολική ποσότητα':r.total||'','Ανά δέντρο ή κλήμα':r.pp?Math.round(r.pp*1000)/1000:'','Για':r.p.target||'','Ημέρες πριν τη συγκομιδή':num(r.p.phi)||'','Συγκομιδή από':r.safe?fmtDate(r.safe):'','Σημείωση':r.e.note||''}));
 
 function renderCloud(c){const el=$('#cloudCard');if(!el)return;const N=window.katastixoNative;if(!N?.cloudGet){el.hidden=true;return}
   if(!c){N.cloudGet().then(renderCloud).catch(()=>{el.hidden=true});return}el.hidden=false;
@@ -1701,29 +1709,38 @@ function syncIncome(){const k=INC[$('#iKind').value];const kg=k?.unit==='κιλ�
   if(rin&&!editing){const r=rentAt(f,$('#eDate').value||today())||rentals(f).slice(-1)[0];if(r){if(!$('#iAmount').value&&r.rentEur)$('#iAmount').value=r.rentEur;if(roil&&!$('#iQty').value&&num(r.oilPerPlant)&&num(f.plants))$('#iQty').value=r1(num(r.oilPerPlant)*num(f.plants))}}
   $('#iQtyWrap').hidden=!kg&&!roil;$('#iPriceWrap').hidden=!kg;$('#iSaleWrap').hidden=!SALE_KINDS.has(k?.id);$('#iSubWrap').hidden=k?.id!=='subsidy';$('#iDeclWrap').hidden=k?.id!=='elga';incomeHint()}
 function prodRow(p={}){const d=document.createElement('div');d.className='prod';
-  const type=p.type||(/Λίπανσ|Λίπασμ/.test($('#eTask').value)?'fert':'chem');
+  const type=p.type||(/Λίπανσ|Λίπασμ/.test($('#eTask').value)?'fert':'chem');const unit0=p.unit||(type==='fert'?'κιλά':'ml');
+  const str0=p.name!=null&&editing?sprayStrOf(editing):sprayStrNow(),tot0=prodTotal(p,str0),dose0=prodDose(p,str0);
   d.innerHTML=`<div class="fields">
     <label class="f">Είδος<select class="pType"><option value="chem"${type==='chem'?' selected':''}>Φυτοφάρμακο</option><option value="fert"${type==='fert'?' selected':''}>Λίπασμα</option></select></label>
     <label class="f">Εμπορικό όνομα<input class="pName" list="prodNames" value="${esc(p.name||'')}" placeholder="π.χ. Κοκκινέλι"></label>
     <label class="f">Δραστική ουσία<input class="pActive" list="prodActives" value="${esc(p.active||'')}" placeholder="π.χ. χαλκός"></label>
-    <label class="f">Δόση ανά στρέμμα<span class="unit"><input class="pDose" type="number" min="0" step="any" inputmode="decimal" value="${esc(p.dose??'')}"><select class="pUnit" aria-label="Μονάδα">${PROD_UNITS.map(u=>`<option${(p.unit||'ml')===u?' selected':''}>${u}</option>`).join('')}</select></span></label>
+    <label class="f">Συνολικά στο αγροτεμάχιο<span class="unit"><input class="pAmt" type="number" min="0" step="any" inputmode="decimal" value="${tot0?Math.round(tot0*1000)/1000:''}"><select class="pUnit" aria-label="Μονάδα">${PROD_UNITS.map(u=>`<option${unit0===u?' selected':''}>${u}</option>`).join('')}</select></span></label>
+    <label class="f"><span class="pDoseU">Ανά στρέμμα (${esc(unit0)})</span><input class="pDose" type="number" min="0" step="any" inputmode="decimal" value="${dose0?Math.round(dose0*1000)/1000:''}"></label>
     <label class="f">Για (εχθρός ή σκοπός)<input class="pTarget" value="${esc(p.target||'')}" placeholder="π.χ. δάκος, κυκλοκόνιο"></label>
     <label class="f pChemOnly">Ημέρες πριν τη συγκομιδή<input class="pPhi" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.phi??'')}"></label>
     <label class="f pChemOnly">Αρ. άδειας κυκλοφορίας<input class="pLic" value="${esc(p.licence||'')}"></label>
     <label class="f">Επανάληψη σε (ημέρες)<input class="pRep" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.repeat??'')}" placeholder="Για υπενθύμιση"></label>
   </div><p class="note pStock" hidden></p><div class="row" style="justify-content:space-between"><span class="note pTot"></span><button type="button" class="ghost danger pDel">Αφαίρεση</button></div>`;
+  // Either box can be typed: the total for the field (usual) or the dose per στρέμμα; the other one follows.
+  const am=d.querySelector('.pAmt'),ds=d.querySelector('.pDose'),r3=x=>Math.round(x*1000)/1000;if(p.total||!p.dose)d.dataset.lead='t';
+  d._area=()=>{const ss=sprayStrNow();if(d.dataset.lead==='d'){am.value=num(ds.value)&&ss?r3(num(ds.value)*ss):''}else{ds.value=num(am.value)&&ss?r3(num(am.value)/ss):''}};
+  am.addEventListener('input',()=>{d.dataset.lead='t';d._area()});ds.addEventListener('input',()=>{d.dataset.lead='d';d._area()});
+  d.querySelector('.pType').addEventListener('change',e=>{const us=d.querySelector('.pUnit');if(!d.dataset.unitSet)us.value=e.target.value==='fert'?'κιλά':'ml'});
+  d.querySelector('.pUnit').addEventListener('change',()=>{d.dataset.unitSet='1'});
   const sync=()=>{const chem=d.querySelector('.pType').value==='chem';d.querySelectorAll('.pChemOnly').forEach(x=>x.hidden=!chem);
-    const f=S.fields.get($('#eField').value),ss=sprayStrNow();const dose=num(d.querySelector('.pDose').value),u=d.querySelector('.pUnit').value;
-    d.querySelector('.pTot').textContent=dose&&f&&ss?`Σύνολο για ${nf.format(ss)} στρ.: ${nf.format(r1(dose*ss))} ${u}`:'';
+    const f=S.fields.get($('#eField').value),ss=sprayStrNow();const u=d.querySelector('.pUnit').value;d.querySelector('.pDoseU').textContent=`Ανά στρέμμα (${u})`;
+    const tot=num(am.value),dose=ss?tot/ss:0,pp=f?prodPerPlant({total:tot},ss,f):null;
+    d.querySelector('.pTot').innerHTML=tot&&f&&ss?`<b>${esc(qtyTxt(tot,u))}</b> σε ${nf.format(ss)} στρ. = <b>${esc(qtyTxt(dose,u))}</b> ανά στρέμμα${pp?` · <b>${esc(qtyTxt(pp,u))}</b> ανά ${CROPS[f.crop].plant1} (${nf.format(Math.round(plantsOn(f,ss)))} ${CROPS[f.crop].plants})`:''}`:'';
     // From the store: what is left and what this use will cost (it is added to the costs by itself).
     const st=stockOf(d.querySelector('.pName').value),sn=d.querySelector('.pStock');sn.hidden=!st;
-    if(st){const use=f?stockUse({dose,unit:u},ss,st.unit):null;sn.textContent=`Από την αποθήκη: μένουν ${nf.format(r1(st.left))} ${st.unit}, μέση τιμή ${eur2.format(st.avg)} / ${st.unit==='λίτρα'?'λίτρο':'κιλό'}.`+(use!=null&&use>0?` Αυτή η εφαρμογή: ${nf.format(r1(use))} ${st.unit}, κόστος ${eur2.format(use*st.avg)} (μπαίνει μόνο του στα έξοδα).`:use===null&&dose?' Η μονάδα της δόσης δεν ταιριάζει με την αποθήκη, οπότε δεν αφαιρείται.':'')}};
+    if(st){const use=f?stockUse({total:tot,unit:u},ss,st.unit):null;sn.textContent=`Από την αποθήκη: μένουν ${nf.format(r1(st.left))} ${st.unit}, μέση τιμή ${eur2.format(st.avg)} / ${st.unit==='λίτρα'?'λίτρο':'κιλό'}.`+(use!=null&&use>0?` Αυτή η εφαρμογή: ${nf.format(r1(use))} ${st.unit}, κόστος ${eur2.format(use*st.avg)} (μπαίνει μόνο του στα έξοδα).`:use===null&&tot?' Η μονάδα της δόσης δεν ταιριάζει με την αποθήκη, οπότε δεν αφαιρείται.':'')}};
   d.addEventListener('input',sync);d.addEventListener('change',sync);d.querySelector('.pDel').onclick=()=>{d.remove();syncTask()};sync();return d}
 function addProd(p){$('#eProds').append(prodRow(p))}
 // Area the products went on: what was typed, else the whole field. Kept with the entry, so later changes to the field do not move old sprays.
 const sprayStrNow=()=>num($('#sStr').value)||num(S.fields.get($('#eField').value)?.stremmata);
 const sprayStrOf=e=>e.sprayStr!=null?num(e.sprayStr):num(S.fields.get(e.fieldId)?.stremmata);
-function syncSprayMeta(){const f=S.fields.get($('#eField').value);if(!editing&&!$('#sWho').value)try{$('#sWho').value=localStorage.getItem('agrologio-sprayer')||''}catch{}$('#sStr').placeholder=f?`${nf.format(num(f.stremmata))} (όλο το χωράφι)`:'';$('#eProds').querySelectorAll('.pDose').forEach(x=>x.dispatchEvent(new Event('input',{bubbles:true})))}
+function syncSprayMeta(){const f=S.fields.get($('#eField').value);if(!editing&&!$('#sWho').value)try{$('#sWho').value=localStorage.getItem('agrologio-sprayer')||''}catch{}$('#sStr').placeholder=f?`${nf.format(num(f.stremmata))} (όλο το χωράφι)`:'';$('#eProds').querySelectorAll('.prod').forEach(d=>{d._area?.();d.dispatchEvent(new Event('input'))})}
 $('#sStr').addEventListener('input',syncSprayMeta);
 
 /* ---------- photos ---------- */
@@ -1749,7 +1766,7 @@ $('#photoView').addEventListener('click',ev=>{if(ev.target===$('#photoView'))$('
 /* ---------- store of inputs (fertilisers, sprays) ---------- */
 // Dose units turned into the store's unit: ml → λίτρα, γρ. → κιλά. null when they do not match (e.g. ml against κιλά).
 const toStockUnit=(qty,unit,stUnit)=>{const u={ml:['λίτρα',0.001],'λίτρα':['λίτρα',1],'γρ.':['κιλά',0.001],'κιλά':['κιλά',1]}[unit];return u&&u[0]===stUnit?qty*u[1]:null};
-const stockUse=(p,str,stUnit)=>toStockUnit(num(p.dose)*num(str),p.unit||'ml',stUnit);
+const stockUse=(p,str,stUnit)=>toStockUnit(prodTotal(p,str),p.unit||'ml',stUnit);
 function stockList(){let r=memo.get('stock');if(r)return r;const by=new Map();
   for(const [id,e] of S.extra){if(e.kind!=='stock'||!e.name)continue;const k=normWord(e.name);const o=by.get(k)||{name:e.name,type:e.type||'chem',unit:e.unit||'λίτρα',bought:0,cost:0,used:0,buys:[]};
     if((e.unit||'λίτρα')===o.unit){o.bought+=num(e.qty);o.cost+=num(e.amount)}o.buys.push({id,...e});by.set(k,o)}
@@ -2116,7 +2133,7 @@ async function exportAcct(){if(typeof XLSX==='undefined'){toast('Η βιβλιο
   add([...S.extra.values()].filter(e=>e.kind==='stock'&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Προϊόν':e.name,'Ποσότητα':num(e.qty),'Μονάδα':e.unit,'Κατάστημα':e.supplier||'','Αρ. παραστατικού':e.invoice||'','Ποσό (€)':r2(num(e.amount))})),'Αγορές αποθήκης');
   if(await saveFile(`Agrologio_logistis_${y}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])))toast('Το Excel αποθηκεύτηκε')}
 function readProds(){return [...$('#eProds').querySelectorAll('.prod')].map(d=>{const v=c=>d.querySelector(c).value.trim();const type=v('.pType');
-  const rp=Math.round(num(v('.pRep')));return {type,name:v('.pName'),active:v('.pActive'),dose:num(v('.pDose')),unit:v('.pUnit'),target:v('.pTarget'),...(type==='chem'?{phi:Math.round(num(v('.pPhi'))),licence:v('.pLic')}:{}),...(rp?{repeat:rp}:{})}}).filter(p=>p.name||p.active)}
+  const rp=Math.round(num(v('.pRep')));const total=num(v('.pAmt'));return {type,name:v('.pName'),active:v('.pActive'),dose:num(v('.pDose')),...(total>0?{total}:{}),unit:v('.pUnit'),target:v('.pTarget'),...(type==='chem'?{phi:Math.round(num(v('.pPhi'))),licence:v('.pLic')}:{}),...(rp?{repeat:rp}:{})}}).filter(p=>p.name||p.active)}
 // Suggestions from earlier entries, so a product is typed once.
 function fillLists(){const sw=new Set(),n=new Set(),a=new Set(),b=new Set(),dn=new Set(),pt=new Set(),wk=new Set();for(const e of S.entries.values()){for(const p of e.products||[]){if(p.name)n.add(p.name);if(p.active)a.add(p.active)}if(e.buyer){b.add(e.buyer);pt.add(e.buyer)}if(e.party)pt.add(e.party);if(e.damage?.decl)dn.add(e.damage.decl);if(e.sprayWho)sw.add(e.sprayWho);for(const l of e.lines||[])if(l.worker)wk.add(l.worker)}
   for(const e of S.extra.values()){if(e.kind==='stock'&&e.supplier)pt.add(e.supplier);if(e.kind==='wpay'&&e.worker)wk.add(e.worker)}
@@ -2218,7 +2235,7 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
     if(task===DAMAGE_TASK)d.damage={cause:$('#dCause').value,pct:num($('#dPct').value),decl:$('#dDecl').value.trim()};
     // Products taken from the store: their cost goes in by itself (and is worked out again on every save).
     if(prods.length){d.sprayStr=sprayStrNow();const w=$('#sWho').value.trim(),tm=$('#sTime').value;if(w)d.sprayWho=w;if(tm)d.sprayTime=tm;try{if(w)localStorage.setItem('agrologio-sprayer',w)}catch{}}
-    if(!MILL.has(task)){d.lines=d.lines.filter(l=>!l.fromStock);for(const p of prods){const st=stockOf(p.name);if(!st||!num(p.dose))continue;const use=stockUse(p,d.sprayStr,st.unit);
+    if(!MILL.has(task)){d.lines=d.lines.filter(l=>!l.fromStock);for(const p of prods){const st=stockOf(p.name);if(!st||!prodTotal(p,d.sprayStr))continue;const use=stockUse(p,d.sprayStr,st.unit);
       if(use>0)d.lines.push({cat:p.type==='fert'?'fert':'chem',qty:r1(use*1000)/1000,price:Math.round(st.avg*1000)/1000,amount:Math.round(use*st.avg*100)/100,fromStock:st.name})}}
     if(d.harvestDone)d.fieldStr=num(S.fields.get(fid)?.stremmata);
     if(editing?.harvestDone&&!d.harvestDone&&!confirm(reopenWarn(editing)))return;
@@ -2252,7 +2269,7 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
   if(mf.length){$('#eSave').disabled=true;
     try{const ids=[fid,...mf],split=$('#mfMode').value==='split',group=Date.now().toString(36);
       const scale=(l,k)=>{if(k===1)return {...l};const o={...l,amount:Math.round(l.amount*k*100)/100};if(l.qty)o.qty=Math.round(l.qty*k*1000)/1000;return o};
-      const ops=mfShares(ids).map((x,i)=>({c:'entries',id:null,data:{...d,...(x.id===fid||!d.photos?{}:{photos:[]}),fieldId:x.id,season:x.id===fid?d.season:seasonAtDate(x.id,d.date),...(d.harvestDone?{fieldStr:num(S.fields.get(x.id)?.stremmata)}:{}),lines:d.lines.map(l=>l.fromStock?scale(l,d.sprayStr?num(S.fields.get(x.id)?.stremmata)/d.sprayStr:1):scale(l,split?x.share:1)),...(d.sprayStr!=null&&x.id!==fid?{sprayStr:num(S.fields.get(x.id)?.stremmata)}:{}),group,createdAt:Date.now()+i}}));
+      const ops=mfShares(ids).map((x,i)=>({c:'entries',id:null,data:{...d,...(x.id===fid||!d.photos?{}:{photos:[]}),fieldId:x.id,season:x.id===fid?d.season:seasonAtDate(x.id,d.date),...(d.harvestDone?{fieldStr:num(S.fields.get(x.id)?.stremmata)}:{}),lines:d.lines.map(l=>l.fromStock?scale(l,d.sprayStr?num(S.fields.get(x.id)?.stremmata)/d.sprayStr:1):scale(l,split?x.share:1)),...(d.sprayStr!=null&&x.id!==fid?{sprayStr:num(S.fields.get(x.id)?.stremmata)}:{}),...(d.products&&x.id!==fid?{products:d.products.map(({total,...p})=>p)}:{}),group,createdAt:Date.now()+i}}));
       // Rounding: the cents left over go to the first field, so the parts add up to what was written.
       if(split)d.lines.forEach((l,j)=>{if(l.fromStock)return;const sum=ops.reduce((a,o)=>a+o.data.lines[j].amount,0);ops[0].data.lines[j].amount=Math.round((ops[0].data.lines[j].amount+l.amount-sum)*100)/100});
       await writeMany(ops);toast(`Καταχωρίστηκε σε ${ids.length} αγροτεμάχια`);resetEntry(null,d.date);renderEntrySummary()}
