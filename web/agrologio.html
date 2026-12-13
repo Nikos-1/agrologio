@@ -1892,7 +1892,7 @@ const VREC=[{id:'maint',name:'Συντήρηση',cat:'maint',g:'svc'},{id:'serv
   {id:'tax',name:'Τέλη κυκλοφορίας',cat:'vfees',g:'fees'},{id:'other',name:'Άλλο',cat:'maint',g:'oth'}];
 const VR=Object.fromEntries(VREC.map(r=>[r.id,r]));
 const vType=m=>VTYPES[m?.type]?m.type:'vehicle';
-const vMeter=m=>vType(m)==='attach'?'':m.meter==='km'?'km':'hours';
+const vMeter=m=>vType(m)==='attach'||m?.meter==='none'?'':m?.meter==='km'?'km':'hours';
 const meterUnit=m=>vMeter(m)==='km'?'χλμ.':'ώρες';
 const addMonths=(d,n)=>{const t=new Date(d+'T12:00:00');const day=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+n);t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return localIso(t)};
 // Diesel, petrol and lubricant lines of ordinary entries can name the vehicle or tool they went into (line.veh):
@@ -1966,19 +1966,21 @@ function renderVeh(){const el=$('#vehBody');if(!el)return;if(document.activeElem
    `<div class="card empty"><p>Πρόσθεσε τα οχήματα, τα παρελκόμενα και τα εργαλεία σου, όσα έχεις. Σε καθένα γράφεις συντηρήσεις, σέρβις, ζημιές, καύσιμα και λιπαντικά. Τα έξοδα μοιράζονται στα αγροτεμάχια ανά στρέμμα, όπως το πετρέλαιο, και εδώ βλέπεις πόσο κόστισε το καθένα.</p></div>`}`;
   labelCells(el);const ys=$('#vehYearSel');if(ys)ys.onchange=()=>{vehYear=+ys.value;renderVeh()}}
 function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})}:{type};const t=vType(m);const f=$('#vForm');$('#vrForm').hidden=true;f.hidden=false;f.dataset.id=id||'';f.dataset.type=t;
-  const meterSel=`<label class="f">Μετρητής<select id="vMeter"><option value="hours"${m.meter!=='km'?' selected':''}>Ώρες</option><option value="km"${m.meter==='km'?' selected':''}>Χιλιόμετρα</option></select></label>`;
+  // Tools such as a chainsaw usually have no meter: «--», the default for a new tool.
+  const mv=m.meter||(id||t!=='tool'?'hours':'none');
+  const meterSel=`<label class="f">Μετρητής<select id="vMeter"><option value="hours"${mv==='hours'?' selected':''}>Ώρες</option><option value="km"${mv==='km'?' selected':''}>Χιλιόμετρα</option><option value="none"${mv==='none'?' selected':''}>--</option></select></label>`;
   f.innerHTML=`<h2>${id?'Αλλαγή':'Νέο'}: ${VTYPES[t].name.toLowerCase()}</h2><form id="vfForm"><div class="fields">
     <label class="f">Όνομα<input id="vName" required value="${esc(m.name||'')}" placeholder="π.χ. ${VTYPES[t].hint}"></label>
     ${id?`<label class="f">Είδος<select id="vType">${Object.entries(VTYPES).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x.name}</option>`).join('')}</select></label>`:''}
     ${t==='attach'?`<label class="f">Μπαίνει σε<select id="vOn">${vehOpts(m.on,['vehicle'])}</select></label>`:meterSel}
     <label class="f">Κόστος ανά ώρα (€)<input id="vRate" type="number" min="0" step="any" inputmode="decimal" value="${num(m.rate)||''}" placeholder="Προαιρετικά"></label>
-    ${t==='attach'?'':`<label class="f"><span id="vEveryU">Σέρβις κάθε (${m.meter==='km'?'χλμ.':'ώρες'})</span><input id="vEvery" type="number" min="0" step="any" inputmode="decimal" value="${num(m.every)||''}" placeholder="Προαιρετικά"></label>
+    ${t==='attach'?'':`<label class="f" id="vEveryW"${mv==='none'?' hidden':''}><span id="vEveryU">Σέρβις κάθε (${mv==='km'?'χλμ.':'ώρες'})</span><input id="vEvery" type="number" min="0" step="any" inputmode="decimal" value="${num(m.every)||''}" placeholder="Προαιρετικά"></label>
     <label class="f">ή κάθε (μήνες)<input id="vMonths" type="number" min="0" step="1" inputmode="numeric" value="${num(m.everyMonths)||''}" placeholder="Προαιρετικά"></label>`}
     ${t==='vehicle'?`<label class="f">Ασφάλεια λήγει<input id="vIns" type="date" value="${esc(m.insEnd||'')}"></label><label class="f">ΚΤΕΟ λήγει<input id="vKto" type="date" value="${esc(m.ktoEnd||'')}"></label>`:''}
     <label class="f" style="grid-column:1/-1">Σημείωση<input id="vNote" value="${esc(m.note||'')}" placeholder="Προαιρετικά, π.χ. πινακίδα, μοντέλο"></label>
   </div><div class="row"><button class="primary" type="submit">Αποθήκευση</button><button type="button" data-act="vCancel">Ακύρωση</button></div></form>`;
   const vt=$('#vType');if(vt)vt.onchange=()=>{const nm=$('#vName').value;vehFormOpen(vt.value,id);$('#vName').value=nm};
-  const ms=$('#vMeter');if(ms)ms.onchange=()=>{$('#vEveryU').textContent=`Σέρβις κάθε (${ms.value==='km'?'χλμ.':'ώρες'})`};
+  const ms=$('#vMeter');if(ms)ms.onchange=()=>{$('#vEveryU').textContent=`Σέρβις κάθε (${ms.value==='km'?'χλμ.':'ώρες'})`;$('#vEveryW').hidden=ms.value==='none';if(ms.value==='none')$('#vEvery').value=''};
   $('#vfForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#vName').value.trim();if(!name){toast('Γράψε όνομα');return}const old=id?S.extra.get(id):null;document.activeElement?.blur();
     const d={...(old||{}),kind:'machine',fieldId:'__mach',type:t,date:old?.date||today(),name,rate:num($('#vRate').value)||0,note:$('#vNote').value.trim(),createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
     if(t==='attach'){d.on=$('#vOn').value||'';delete d.meter;d.every=0;d.everyMonths=0}else{d.meter=$('#vMeter').value;d.every=num($('#vEvery').value)||0;d.everyMonths=Math.round(num($('#vMonths').value))||0}
@@ -2003,7 +2005,7 @@ function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.
   </div><label class="check"><input type="checkbox" id="vrUnpaid"${e?.unpaid?' checked':''}> Δεν πληρώθηκε ακόμα</label>
   <div class="row"><button class="primary" type="submit">Αποθήκευση</button><button type="button" data-act="vrCancel">Ακύρωση</button></div></form>`;
   const sync=()=>{const r=$('#vrRec').value,mm=S.extra.get($('#vrVeh').value);f.querySelectorAll('.vrFuel').forEach(x=>x.hidden=r!=='fuel');f.querySelector('.vrEnds').hidden=!VR[r]?.ends;
-    f.querySelector('.vrMeter').hidden=vType(mm)==='attach';$('#vrMeterU').textContent=`Μετρητής (${meterUnit(mm)})`;
+    f.querySelector('.vrMeter').hidden=!vMeter(mm);$('#vrMeterU').textContent=`Μετρητής (${meterUnit(mm)})`;
     if(r==='fuel'&&!num($('#vrPrice').value)){const p=lastPrice($('#vrFuelCat').value);if(p)$('#vrPrice').value=p}};
   // Fuel: litres × price, or the € and the price give the litres (as in the entry form).
   let lead='q';const calc=()=>{const p=num($('#vrPrice').value);if(lead==='q'){if(p&&num($('#vrQty').value))$('#vrAmt').value=round2(num($('#vrQty').value)*p)}else if(p)$('#vrQty').value=num($('#vrAmt').value)?round2(num($('#vrAmt').value)/p):''};
