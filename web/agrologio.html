@@ -109,7 +109,7 @@ svg.cmp{width:100%;height:auto;display:block;margin:6px 0}svg.cmp .cbase{stroke:
 .line,.linetotal{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr) 112px 36px;gap:6px;align-items:end;padding:8px;border-radius:8px}
 .line{background:var(--sunk)}
 .line>*{grid-row:1}.line .catsel{grid-column:1}.line .lqw{grid-column:2}.line .lpw{grid-column:3}.line .law{grid-column:2/4}.line .amt{grid-column:4}.line .lx{grid-column:5}
-.line .lww,.line .lmw{grid-row:2;grid-column:1/4}
+.line .lww,.line .lmw,.line .lvw{grid-row:2;grid-column:1/4}
 .line .law2{grid-row:2;grid-column:2/4}.line:has(.law2:not([hidden])) .lmw{grid-column:1/2}.line .lowe{grid-row:3;grid-column:1/-1;display:none}#entryForm.owing .line:not(.fam):not(.named) .lowe{display:flex}.line.cash .amt{display:none}.line.cash .law{grid-column:4/6}
 #eSave{white-space:normal;text-align:left;max-width:100%}
 .debtgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}.debtgrid>div{display:flex;flex-direction:column;gap:2px}.debtgrid .rem{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px}.debtgrid .rem .when{min-width:0}.debtgrid .rem>button:not(.txt){grid-column:2/4;justify-self:end}.debtgrid .rem>.row{grid-column:2/4;justify-self:end}.debtgrid button.txt{display:block}
@@ -122,7 +122,7 @@ svg.cmp{width:100%;height:auto;display:block;margin:6px 0}svg.cmp .cbase{stroke:
 .line .amt,.linetotal .num{font-variant-numeric:tabular-nums;font-weight:600;padding:9px 2px;text-align:right;white-space:nowrap}
 .linetotal{align-items:center;padding-block:4px;border-top:2px solid var(--line);border-radius:0}
 .linetotal>span:first-child{grid-column:1/4;font-weight:600}.linetotal .num{grid-column:4;font-size:1.05rem}
-@media (max-width:560px){.line .lww,.line .lmw,.line:has(.law2:not([hidden])) .lmw{grid-row:3;grid-column:1/-1}.line .law2{grid-row:4;grid-column:1/-1}.line .lowe{grid-row:4}.line.cash .law{grid-column:3/5}.line.cash .lx{grid-row:1;grid-column:4}.line.cash .catsel{grid-column:1/4}
+@media (max-width:560px){.line .lww,.line .lmw,.line .lvw,.line:has(.law2:not([hidden])) .lmw{grid-row:3;grid-column:1/-1}.line .law2{grid-row:4;grid-column:1/-1}.line .lowe{grid-row:4}.line.cash .law{grid-column:3/5}.line.cash .lx{grid-row:1;grid-column:4}.line.cash .catsel{grid-column:1/4}
 .line,.linetotal{grid-template-columns:1fr 1fr 96px 32px}.line .catsel{grid-column:1/-1;grid-row:1}.line .lqw,.line .lpw,.line .law,.line .amt,.line .lx{grid-row:2}.line .lqw{grid-column:1}.line .lpw{grid-column:2}.line .law{grid-column:1/3}.line .amt{grid-column:3}.line .lx{grid-column:4}.linetotal>span:first-child{grid-column:1/3}.linetotal .num{grid-column:3}}
 .rep th,.rep td{padding:8px 9px}.rep td:first-child{white-space:normal;min-width:150px}.rep th{white-space:normal;vertical-align:bottom}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
@@ -401,7 +401,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
         <label class="f">Σημείωση<textarea id="eNote" placeholder="Προαιρετικά"></textarea></label>
         <div class="row">
           <button type="submit" class="primary" id="eSave">Αποθήκευση</button>
-          <button type="button" id="eCancel" hidden>Ακύρωση</button>
+          <button type="button" id="eCancel">Ακύρωση</button>
           <button type="button" id="eDelete" class="danger" hidden>Διαγραφή</button>
         </div>
       </form>
@@ -532,7 +532,7 @@ const ACTS={photoView:(b,a)=>openPhotos(a),
   vDel:async(b,a)=>{const m=vehList().find(x=>x.id===a);if(!m)return;const n=m.hist.filter(e=>!e.old).length;
     if(!confirm(n||m.hours?`Το «${m.name}» έχει ${plural(n,'καταγραφή','καταγραφές')}${m.hours?` και ${nf.format(m.hours)} ώρες στις εργασίες`:''}. Τα έξοδα μένουν στα συνολικά, αλλά χωρίς όνομα οχήματος. Να διαγραφεί;`:`Να διαγραφεί το «${m.name}»;`))return;
     const e=S.extra.get(a);try{await db.doc('entries/'+a).delete();toast(`Το «${m.name}» διαγράφηκε`,e?restoreEntry(a,e):null)}catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code))}},
-  vRec:(b,a)=>vehRecOpen(a,null,'service'),vFuel:(b,a)=>vehRecOpen(a,null,'fuel'),vrEdit:(b,a)=>{const e=S.entries.get(a);if(e?.veh)vehRecOpen(e.veh.id,a)},vrCancel:()=>{$('#vrForm').hidden=true},
+  vRec:(b,a)=>vehRecOpen(a,null,'service'),vFuel:(b,a)=>vehRecOpen(a,null,'fuel'),vrEdit:(b,a)=>{const e=S.entries.get(a);if(e?.veh)vehRecOpen(e.veh.id,a);else if(e)editEntry(a)},vrCancel:()=>{$('#vrForm').hidden=true},
   vrDel:async(b,a)=>{const e=S.entries.get(a)||S.extra.get(a);if(!e||!confirm('Να διαγραφεί αυτή η καταγραφή;'))return;try{await db.doc('entries/'+a).delete();toast('Η καταγραφή διαγράφηκε',restoreEntry(a,e))}catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code))}},
   wpNew:()=>{const ws=workerList();openPay(Math.max(0,ws.findIndex(w=>w.owed>0.004)))},wpCancel:()=>{$('#wpForm').hidden=true},
   wpAll:(b,a)=>openPay(+a),
@@ -1895,7 +1895,14 @@ const vType=m=>VTYPES[m?.type]?m.type:'vehicle';
 const vMeter=m=>vType(m)==='attach'?'':m.meter==='km'?'km':'hours';
 const meterUnit=m=>vMeter(m)==='km'?'χλμ.':'ώρες';
 const addMonths=(d,n)=>{const t=new Date(d+'T12:00:00');const day=t.getDate();t.setDate(1);t.setMonth(t.getMonth()+n);t.setDate(Math.min(day,new Date(t.getFullYear(),t.getMonth()+1,0).getDate()));return localIso(t)};
-const vehRecords=()=>[...S.entries].filter(([,e])=>e.veh&&e.veh.id).map(([id,e])=>({id,...e}));
+// Diesel, petrol and lubricant lines of ordinary entries can name the vehicle or tool they went into (line.veh):
+// each such group of lines shows as a record of that item («fromEntry»), edited from the entry itself.
+const VEHCATS=new Set(['diesel','fuel','lube']);
+const lineVehOpts=sel=>`<option value="">Κανένα / γενικά</option>`+vehList().map(m=>`<option value="${m.id}"${m.id===sel?' selected':''}>${esc(m.name)}</option>`).join('');
+const vehRecords=()=>{const out=[];for(const [id,e] of S.entries){if(e.veh&&e.veh.id){out.push({id,...e});continue}
+    const by=new Map();for(const l of e.lines||[])if(l.veh&&VEHCATS.has(l.cat)){const k=l.veh+'|'+(l.cat==='lube'?'lube':'fuel');if(!by.has(k))by.set(k,[]);by.get(k).push(l)}
+    for(const [k,ls] of by){const [vid,rec]=k.split('|');out.push({id,date:e.date,createdAt:e.createdAt,kind:e.kind,fieldId:e.fieldId,lines:ls,note:e.note,unpaid:e.unpaid,invoice:e.invoice,veh:{id:vid,rec},fromEntry:true})}}
+  return out};
 const vehName=id=>S.extra.get(id)?.name||'όχημα που διαγράφηκε';
 const vehCost=e=>(e.lines||[]).reduce((a,l)=>a+num(l.amount),0);
 const vehGroup=e=>VR[e.veh?.rec]?.g||'oth';
@@ -1920,8 +1927,9 @@ const vehDue=m=>(m.left!=null&&m.left<=Math.max(10,num(m.every)*0.1))||(m.dueDat
 // Costs per item and group in one calendar year; diesel and petrol of shared entries without a vehicle are shown apart.
 function vehTotals(y){const rows=new Map(),from=`${y}-01-01`,to=`${y}-12-31`;let loose=0;
   for(const e of S.entries.values()){if(e.date<from||e.date>to)continue;
-    if(e.veh?.id){const o=rows.get(e.veh.id)||{id:e.veh.id,g:{},tot:0};const c=vehCost(e);if(!c)continue;const g=vehGroup(e);o.g[g]=(o.g[g]||0)+c;o.tot+=c;rows.set(e.veh.id,o)}
-    else if(e.kind==='farm')for(const l of e.lines||[])if(l.cat==='diesel'||l.cat==='fuel')loose+=num(l.amount)}
+    const add=(id,g,c)=>{if(!c)return;const o=rows.get(id)||{id,g:{},tot:0};o.g[g]=(o.g[g]||0)+c;o.tot+=c;rows.set(id,o)};
+    if(e.veh?.id){add(e.veh.id,vehGroup(e),vehCost(e));continue}
+    for(const l of e.lines||[]){if(l.veh&&VEHCATS.has(l.cat))add(l.veh,l.cat==='lube'?'lube':'fuel',num(l.amount));else if(e.kind==='farm'&&(l.cat==='diesel'||l.cat==='fuel'))loose+=num(l.amount)}}
   return {rows:[...rows.values()].sort((a,b)=>b.tot-a.tot),loose}}
 const vehYears=()=>{const ys=new Set([+today().slice(0,4)]);for(const e of vehRecords())ys.add(+e.date.slice(0,4));return [...ys].sort((a,b)=>b-a)};
 let vehYear=null;
@@ -1947,8 +1955,8 @@ function vehCardHtml(m){const t=VTYPES[m.type],y=vehYear||+today().slice(0,4),c=
     ${c?`<div class="vbreak">${VGROUPS.filter(g=>c.g[g.id]).map(g=>`<span>${g.name}</span><span class="num">${money(c.g[g.id])}</span>`).join('')}</div>`:''}
     ${m.note?`<p class="note">${esc(m.note)}</p>`:''}
     <div class="row"><button type="button" class="primary" data-act="vRec" data-arg="${m.id}">+ Καταγραφή</button>${m.type!=='attach'?`<button type="button" data-act="vFuel" data-arg="${m.id}">+ Καύσιμο</button>`:''}</div>
-    ${m.hist.length?`<details class="vhist"><summary>Ιστορικό (${m.hist.length})</summary>${m.hist.map(e=>`<div class="vrow"><span class="when">${fmtDate(e.date)}</span><b>${esc(VR[e.veh.rec]?.name||'Άλλο')}</b><span class="num">${e.cost?money(e.cost):'–'}</span><span class="txt note">${[e.veh.rec==='fuel'?(e.lines||[]).map(l=>`${CAT[l.cat]?.name||''}${num(l.qty)?' '+nf.format(num(l.qty))+' λ.':''}`).join(', '):'',e.note?esc(e.note):'',e.veh.shop?esc(e.veh.shop):'',num(e.veh.meter)?`${nf.format(num(e.veh.meter))} ${meterUnit(m)}`:'',e.old?'χωρίς κόστος':''].filter(Boolean).join(' · ')}${e.unpaid?' <span class="chip unpaid">απλήρωτο</span>':''}</span>
-      <span class="row" style="gap:4px;flex-wrap:nowrap">${e.old?'':`<button type="button" class="iconbtn" data-act="vrEdit" data-arg="${e.id}" title="Αλλαγή" aria-label="Αλλαγή">${PEN}</button>`}<button type="button" class="iconbtn del" data-act="vrDel" data-arg="${e.id}" title="Διαγραφή" aria-label="Διαγραφή">${BIN}</button></span></div>`).join('')}</details>`:''}</div>`}
+    ${m.hist.length?`<details class="vhist"><summary>Ιστορικό (${m.hist.length})</summary>${m.hist.map(e=>`<div class="vrow"><span class="when">${fmtDate(e.date)}</span><b>${esc(VR[e.veh.rec]?.name||'Άλλο')}</b><span class="num">${e.cost?money(e.cost):'–'}</span><span class="txt note">${[e.fromEntry&&e.fieldId!==FARM?esc(S.fields.get(e.fieldId)?.name||''):'',e.veh.rec==='fuel'||e.fromEntry?(e.lines||[]).map(l=>`${CAT[l.cat]?.name||''}${num(l.qty)?' '+nf.format(num(l.qty))+' λ.':''}`).join(', '):'',e.note?esc(e.note):'',e.veh.shop?esc(e.veh.shop):'',num(e.veh.meter)?`${nf.format(num(e.veh.meter))} ${meterUnit(m)}`:'',e.old?'χωρίς κόστος':''].filter(Boolean).join(' · ')}${e.unpaid?' <span class="chip unpaid">απλήρωτο</span>':''}</span>
+      <span class="row" style="gap:4px;flex-wrap:nowrap">${e.old?'':`<button type="button" class="iconbtn" data-act="vrEdit" data-arg="${e.id}" title="${e.fromEntry?'Αλλαγή στην καταχώριση':'Αλλαγή'}" aria-label="Αλλαγή">${PEN}</button>`}${e.fromEntry?'':`<button type="button" class="iconbtn del" data-act="vrDel" data-arg="${e.id}" title="Διαγραφή" aria-label="Διαγραφή">${BIN}</button>`}</span></div>`).join('')}</details>`:''}</div>`}
 function renderVeh(){const el=$('#vehBody');if(!el)return;if(document.activeElement?.closest('#vForm,#vrForm'))return;
   const ms=vehList(),y=vehYear||+today().slice(0,4);
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Οχήματα και εργαλεία</h2><div class="row">${Object.entries(VTYPES).map(([k,t])=>`<button type="button"${k==='vehicle'?' class="primary"':''} data-act="vNew" data-arg="${k}">+ ${t.name}</button>`).join('')}</div></div>
@@ -2139,13 +2147,14 @@ function lineHtml(l={}){const cat=CAT[l.cat]||CATS[0];const isEur=cat.unit==='�
   <label class="f lww" ${cat.id==='labor'?'':'hidden'}>Εργάτης<input class="lw" list="workerNames" placeholder="Όνομα, προαιρετικά" value="${esc(l.worker||'')}"></label>
   <label class="f lmw" ${cat.id==='machine'?'':'hidden'}>Όχημα / εργαλείο<select class="lm">${machineOpts(l.machine)}</select></label>
   <label class="f law2" ${cat.id==='machine'&&vehList().some(m=>m.type==='attach')?'':'hidden'}>Παρελκόμενο<select class="lat">${attachOpts(l.attach,l.machine)}</select></label>
+  <label class="f lvw" ${VEHCATS.has(cat.id)&&vehList().length?'':'hidden'}>Σε ποιο όχημα / εργαλείο<select class="lv">${lineVehOpts(l.veh)}</select></label>
   <label class="check lowe"><input type="checkbox" class="lo" ${l.owe?'checked':''}> Αυτό το χρωστάω</label>
   <span class="amt"></span><button type="button" class="iconbtn del lx" aria-label="Αφαίρεση εξόδου" title="Αφαίρεση">${BIN}</button></div>`}
 function addLine(l){const w=document.createElement('div');w.innerHTML=lineHtml(l);const el=w.firstElementChild;$('#eLines').append(el);wireLine(el);calcLines()}
 // Fuel: litres × price, or the euros paid at the pump (then the litres are worked out from the price).
 function wireLine(el){const q=el.querySelector('.lq'),p=el.querySelector('.lp'),a=el.querySelector('.la'),cashNow=()=>!!CAT[el.querySelector('.lc').value]?.cash,r2=x=>Math.round(x*100)/100;
   el.querySelector('.lc').onchange=e=>{const c=CAT[e.target.value];const isEur=c.unit==='€',cash=!!c.cash;el.classList.toggle('cash',cash);el.classList.toggle('fam',c.id==='family');el.classList.toggle('named',c.id==='labor'&&!!el.querySelector('.lw').value.trim());el.querySelector('.lqw').hidden=isEur;el.querySelector('.lpw').hidden=isEur;el.querySelector('.law').hidden=!(isEur||cash);el.querySelector('.lqw').firstChild.textContent=c.unit;el.querySelector('.lpw').firstChild.textContent=cash?'Τιμή λίτρου (€)':'Τιμή (€)';
-    el.querySelector('.lww').hidden=c.id!=='labor';el.querySelector('.lmw').hidden=c.id!=='machine';el.querySelector('.law2').hidden=c.id!=='machine'||!vehList().some(m=>m.type==='attach');if(c.id==='machine'){el.querySelector('.lm').innerHTML=machineOpts();el.querySelector('.lat').innerHTML=attachOpts()}
+    el.querySelector('.lww').hidden=c.id!=='labor';el.querySelector('.lmw').hidden=c.id!=='machine';el.querySelector('.law2').hidden=c.id!=='machine'||!vehList().some(m=>m.type==='attach');if(c.id==='machine'){el.querySelector('.lm').innerHTML=machineOpts();el.querySelector('.lat').innerHTML=attachOpts()}el.querySelector('.lvw').hidden=!(VEHCATS.has(c.id)&&vehList().length);if(el.querySelector('.lvw').hidden)el.querySelector('.lv').value='';
     q.value='';a.value='';p.value=c.rate?(S.settings[c.rate]??''):cash?lastPrice(c.id):'';delete el.dataset.lead;calcLines()};
   q.oninput=()=>{if(cashNow()){el.dataset.lead='q';const pr=num(p.value);a.value=pr&&num(q.value)?r2(num(q.value)*pr):''}calcLines()};
   p.oninput=()=>{if(cashNow()){const pr=num(p.value);if(el.dataset.lead==='a'){if(pr&&num(a.value))q.value=r2(num(a.value)/pr)}else if(pr&&num(q.value))a.value=r2(num(q.value)*pr)}calcLines()};
@@ -2159,17 +2168,19 @@ function wireLine(el){const q=el.querySelector('.lq'),p=el.querySelector('.lp'),
   el.querySelector('.lw').oninput=()=>el.classList.toggle('named',el.querySelector('.lc').value==='labor'&&!!el.querySelector('.lw').value.trim());
   el.querySelector('.lx').onclick=()=>{el.remove();calcLines()}}
 function readLines(){return [...$('#eLines').children].map(el=>{const cat=el.querySelector('.lc').value;const c=CAT[cat];
-  if(c.unit==='€')return {cat,amount:num(el.querySelector('.la').value)};const qty=num(el.querySelector('.lq').value),price=num(el.querySelector('.lp').value),typed=num(el.querySelector('.la').value);
-  const o={cat,qty,price,amount:c.cash&&typed?Math.round(typed*100)/100:Math.round(qty*price*100)/100};
+  let o;if(c.unit==='€')o={cat,amount:num(el.querySelector('.la').value)};
+  else{const qty=num(el.querySelector('.lq').value),price=num(el.querySelector('.lp').value),typed=num(el.querySelector('.la').value);
+  o={cat,qty,price,amount:c.cash&&typed?Math.round(typed*100)/100:Math.round(qty*price*100)/100}}
+  if(VEHCATS.has(cat)){const v=el.querySelector('.lv').value;if(v)o.veh=v}
   if(cat==='labor'){const w=el.querySelector('.lw').value.trim();if(w)o.worker=w}if(cat==='machine'){const m=el.querySelector('.lm').value;if(m)o.machine=m;const at=el.querySelector('.lat').value;if(at)o.attach=at}
   if($('#entryForm').classList.contains('owing')&&el.querySelector('.lo').checked&&owedLine(o))o.owe=true;
   return o}).filter(l=>l.amount>0||(l.cat==='machine'&&(l.machine||l.attach)))}
 function calcLines(){let t=0;[...$('#eLines').children].forEach(el=>{const cat=el.querySelector('.lc').value;const a=CAT[cat].unit==='€'||(CAT[cat].cash&&num(el.querySelector('.la').value))?num(el.querySelector('.la').value):num(el.querySelector('.lq').value)*num(el.querySelector('.lp').value);t+=a;el.querySelector('.amt').textContent=a?eur2.format(a):''});$('#eTotal').textContent=eur2.format(t);if(!$('#mfBox').hidden)mfHint()}
-function resetEntry(fid,keepDate){editing=null;seasonTouched=false;incomeLead='amount';$('#entryTitle').textContent='Νέα καταχώριση';$('#eCancel').hidden=true;$('#eDelete').hidden=true;$('#eDelete').textContent='Διαγραφή';delete $('#eDelete').dataset.sure;
+function resetEntry(fid,keepDate){editing=null;seasonTouched=false;incomeLead='amount';$('#entryTitle').textContent='Νέα καταχώριση';$('#eDelete').hidden=true;$('#eDelete').textContent='Διαγραφή';delete $('#eDelete').dataset.sure;
   $('#entryForm').reset();photosLoad([]);$('#eDate').value=keepDate||today();$('#eField').value=fid&&(S.fields.has(fid)||fid===FARM)?fid:'';$('#eLines').innerHTML='';$('#eProds').innerHTML='';$('#eTask').innerHTML='';fillLists();syncEntryForm(true);addLine(defaultLine());setKind('work')}
 function newEntry(fid){resetEntry(fid);go('entry')}
 function editEntry(id){let e=S.entries.get(id);if(!e)return;if(e.veh){go('veh');vehRecOpen(e.veh.id,id);return}if(e.task==='Μεταφορά στο ελαιοτριβείο')e={...e,task:'Μεταφορά στο ελαιουργείο'};editing={id,...e};seasonTouched=true;
-  $('#entryTitle').textContent='Αλλαγή καταχώρισης';$('#eCancel').hidden=false;$('#eDelete').hidden=false;
+  $('#entryTitle').textContent='Αλλαγή καταχώρισης';$('#eDelete').hidden=false;
   $('#eField').value=e.fieldId;$('#eDate').value=e.date;$('#eNote').value=e.note||'';kind=e.kind==='income'?'income':'work';$('#eProds').innerHTML='';fillLists();$('#sStr').value=e.sprayStr??'';$('#sWho').value=e.sprayWho||'';$('#sTime').value=e.sprayTime||'';(e.products||[]).forEach(addProd);
   $('#eInvoice').value=e.kind!=='income'?e.invoice||'':'';$('#dCause').value=e.damage?.cause||DAMAGE_CAUSES[0];$('#dPct').value=e.damage?.pct??'';$('#dDecl').value=e.damage?.decl||'';
   $('#iSubType').value=e.subsidyType||'basic';$('#iDecl').value=e.decl||'';photosLoad(e.photos);$('#eUnpaid').checked=!!e.unpaid;$('#eParty').value=e.party||'';
@@ -2263,7 +2274,7 @@ function confirmDelete(e){if(e.harvestDone&&!confirm(reopenWarn(e)))return false
   return true}
 // «Επανάληψη»: the same task, cost lines and note as a new entry dated today; only what differs needs changing.
 function repeatEntry(id){if(S.entries.get(id)?.veh){const v=S.entries.get(id).veh;go('veh');vehRecOpen(v.id,null,v.rec);return}const e=S.entries.get(id);if(!e)return;editEntry(id);
-  editing=null;seasonTouched=false;photosLoad([]);$('#entryTitle').textContent='Νέα καταχώριση (επανάληψη)';$('#eCancel').hidden=true;$('#eDelete').hidden=true;
+  editing=null;seasonTouched=false;photosLoad([]);$('#entryTitle').textContent='Νέα καταχώριση (επανάληψη)';$('#eDelete').hidden=true;
   // A new copy starts paid, with no one owed and no document number of its own.
   $('#eUnpaid').checked=false;$('#eParty').value='';$('#eInvoice').value='';[...$('#eLines').querySelectorAll('.lo')].forEach(x=>x.checked=false);
   $('#eDate').value=today();syncEntryForm(true);
@@ -2386,7 +2397,7 @@ $('#eField').onchange=()=>{seasonTouched=false;if(!editing){$('#eLines').innerHT
   pk.addEventListener('change',()=>{if(pk.value){t.value=fmtDate(pk.value);t.setCustomValidity('');set(pk.value)}});
 })();;
 $('#eTask').onchange=syncTask;$('#iKind').onchange=syncIncome;
-$('#addLine').onclick=()=>addLine(defaultLine());$('#eUnpaid').onchange=()=>{if($('#eUnpaid').checked&&kind!=='income')oweDefaults();syncPay()};$('#entryForm').addEventListener('change',saveLabel);$('#entryForm').noValidate=true;$('#entryForm').onsubmit=saveEntry;$('#eCancel').onclick=()=>{resetEntry();go('log')};$('#eDelete').onclick=deleteEntry;
+$('#addLine').onclick=()=>addLine(defaultLine());$('#eUnpaid').onchange=()=>{if($('#eUnpaid').checked&&kind!=='income')oweDefaults();syncPay()};$('#entryForm').addEventListener('change',saveLabel);$('#entryForm').noValidate=true;$('#entryForm').onsubmit=saveEntry;$('#eCancel').onclick=()=>{const was=editing;resetEntry();go(was?'log':'home')};$('#eDelete').onclick=deleteEntry;
 $('#logList').onclick=logAction;$('#logList').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.item[data-act]')){e.preventDefault();logAction(e);return}
   const row=e.target.closest('.dline.editing');if(!row)return;
   if(e.key==='Enter'){e.preventDefault();row.querySelector('[data-act=lsave]')?.click()}else if(e.key==='Escape'){e.preventDefault();lineEdit=null;renderLog()}};for(const id of ['logField','logSeason','logKind','logTask','logWorker','logFrom','logTo','logExtra'])$('#'+id).onchange=()=>{logShown=LOG_PAGE;logDay='';saveLogState();renderLog()};let logSearchT=0;$('#logSearch').oninput=()=>{clearTimeout(logSearchT);logSearchT=setTimeout(()=>{logShown=LOG_PAGE;saveLogState();renderLog()},200)};
