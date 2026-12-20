@@ -254,6 +254,10 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 /* Finger-sized buttons on phones */
 @media (max-width:760px){[data-act=hcrop],[data-act=lview],#kindWork,#kindIncome,#eDateBtn,.qchip{min-height:40px}}
 .ksub{margin:2px 0 8px}
+.knext{display:flex;justify-content:space-between;gap:10px;width:100%;margin-top:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);color:var(--muted);font:inherit;font-size:.85rem;text-align:left;cursor:pointer}
+.knext b{color:var(--ink)}.knext .num{white-space:nowrap}
+.kwarn{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:0 0 8px;padding:6px 10px;border-radius:10px;background:var(--sunk);color:var(--warn);font-size:.85rem}
+.kwarn button{font-size:.8rem;padding:4px 10px}
 </style>
 
 <header class="top">
@@ -527,7 +531,7 @@ const PDF_FONT_BOLD="AAEAAAAOAIAAAwBgR0RFRgQQBEYAAGX8AAAAKEdQT1NEdkx1AABmJAAAACB
 
 <script>
 // Buttons inside generated HTML say what they do with data-act (no inline handlers, so the desktop page can forbid inline scripts).
-const ACTS={photoView:(b,a)=>openPhotos(a),
+const ACTS={photoView:(b,a)=>openPhotos(a),closeSeason:(b,a)=>{const [fid,y]=a.split('|');closeOldSeason(fid,+y)},
   vNew:(b,a)=>vehFormOpen(a),vEdit:(b,a)=>vehFormOpen(null,a),vCancel:()=>{$('#vForm').hidden=true},
   vDel:async(b,a)=>{const m=vehList().find(x=>x.id===a);if(!m)return;const n=m.hist.filter(e=>!e.old).length;
     if(!confirm(n||m.hours?`Το «${m.name}» έχει ${plural(n,'καταγραφή','καταγραφές')}${m.hours?` και ${nf.format(m.hours)} ώρες στις εργασίες`:''}. Τα έξοδα μένουν στα συνολικά, αλλά χωρίς όνομα οχήματος. Να διαγραφεί;`:`Να διαγραφεί το «${m.name}»;`))return;
@@ -958,23 +962,49 @@ const lastYear=d=>String(+d.slice(0,4)-1)+d.slice(4);
 function costToDate(ids,season,until){let c=0;for(const e of S.entries.values()){if(e.kind==='income'||e.date>until)continue;const ec=entryCost(e);if(!ec)continue;
   for(const p of entryParts(e))if(ids.has(p.id)&&p.season===season)c+=ec*p.share}return c}
 // One group per crop and running harvest year, so olive and vine years are never added into one number.
+// The oldest year of a field that has entries but never closed (no «τέλος συγκομιδής»), while a later year is already running.
+// Rental years are left out: they close on their own.
+function unclosedSeason(fid){const o=openSeason(fid),lc=lastClosed(fid),c=new Set(closedSeasons(fid));
+  const ys=[...new Set(fieldEntries(fid).filter(e=>e.kind==='work'&&e.season).map(e=>e.season))].filter(y=>y<o&&!c.has(y)&&(lc==null||y>lc)&&!rentOfSeason(fid,y)).sort((a,b)=>a-b);
+  return ys.length?ys[0]:null}
+const harvestOf=c=>c==='olive'?'το μάζεμα':c==='vine'?'τον τρύγο':'τη συγκομιδή';
+// Closes a year that was left open: its last harvest entry gets «τέλος συγκομιδής», or, with no harvest, a «Κλείσιμο χρονιάς» entry
+// on the day of its last entry (never after the first entry of the next year).
+async function closeOldSeason(fid,y){const f=S.fields.get(fid);if(!f)return;const es=fieldEntries(fid).filter(e=>e.season===y&&isDate(e.date));
+  const hv=[...S.entries].filter(([,e])=>e.fieldId===fid&&e.season===y&&e.kind==='work'&&HARVEST.has(e.task)).sort((a,b)=>b[1].date.localeCompare(a[1].date))[0];
+  const later=fieldEntries(fid).filter(e=>e.season>y&&isDate(e.date)).map(e=>e.date).sort()[0];
+  let d=es.map(e=>e.date).sort().pop()||today();if(later&&d>later)d=later;
+  if(!confirm(`Να κλείσει η χρονιά ${seasonName(y)} του «${f.name}»;\n\n${hv?`Η συγκομιδή της ${fmtDate(hv[1].date)} θα σημειωθεί ως «τέλος συγκομιδής».`:`Μπαίνει «Κλείσιμο χρονιάς» στις ${fmtDate(d)}, χωρίς κόστος.`} Οι καταχωρίσεις της μένουν όπως είναι. Τα κοινά έξοδα (π.χ. πετρέλαιο) μέχρι αυτή την ημέρα μένουν σε αυτήν τη χρονιά.`))return;
+  const ops=hv?[{c:'entries',id:hv[0],data:{...hv[1],harvestDone:true,fieldStr:num(f.stremmata),updatedAt:Date.now()}}]
+    :[{c:'entries',id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),data:{kind:'work',fieldId:fid,season:y,date:d,task:'Κλείσιμο χρονιάς',harvestDone:true,fieldStr:num(f.stremmata),lines:[],note:'',createdAt:Date.now(),updatedAt:Date.now()}}];
+  await writeMany(ops);toast(`Η χρονιά ${seasonName(y)} του «${f.name}» έκλεισε`)}
+// One card per crop, for its oldest running harvest year: a year runs on until every field of the crop has finished its harvest,
+// so «2025–26» stays the year in progress while some olive groves are still being picked. Fields that finished early and
+// already started the next year are shown inside that card (g.next), not as a second year «σε εξέλιξη».
 function homeGroups(fs,st){const g=new Map();
   for(const f of fs){if(f.crop==='none'||rentNow(f))continue;const se=openSeason(f.id),k=f.crop+'|'+se;let o=g.get(k);if(!o)g.set(k,o={crop:f.crop,season:se,ids:new Set()});o.ids.add(f.id)}
-  const td=today(),ly=lastYear(td);
-  return [...g.values()].map(o=>{const ss=st.filter(s=>o.ids.has(s.fieldId)&&s.season===o.season),ps=st.filter(s=>o.ids.has(s.fieldId)&&s.season===o.season-1),sum=(a,k)=>a.reduce((x,s)=>x+(s[k]||0),0);
+  const td=today(),ly=lastYear(td),sum=(a,k)=>a.reduce((x,s)=>x+(s[k]||0),0),nm=ids=>[...ids].map(id=>S.fields.get(id)?.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,'el',{numeric:true}));
+  const crops=[...new Set([...g.values()].map(o=>o.crop))].sort((a,b)=>cropKeys().indexOf(a)-cropKeys().indexOf(b));
+  return crops.map(crop=>{const same=[...g.values()].filter(x=>x.crop===crop).sort((a,b)=>a.season-b.season),o=same[0],later=same.slice(1);
+    const ids=new Set(same.flatMap(x=>[...x.ids]));
+    const ss=st.filter(s=>ids.has(s.fieldId)&&s.season===o.season),ps=st.filter(s=>ids.has(s.fieldId)&&s.season===o.season-1);
     const sub=ss.reduce((x,s)=>x+(s.subsidyIsEst?s.subsidy:0),0);
-    const same=[...g.values()].filter(x=>x.crop===o.crop),multi=same.length>1,newest=Math.max(...same.map(x=>x.season));
-    return {...o,multi,status:!multi?'':o.season<newest?'συγκομιδή σε εξέλιξη':'νέα χρονιά',names:[...o.ids].map(id=>S.fields.get(id)?.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,'el',{numeric:true})),cost:sum(ss,'cost'),income:sum(ss,'income')-sub,sub,net:sum(ss,'net'),now:costToDate(o.ids,o.season,td),then:costToDate(o.ids,o.season-1,ly),prev:ps.some(s=>s.cost||s.income)?{net:sum(ps,'net'),closed:ps.every(s=>s.closed)}:null}})}
+    const next=later.map(x=>{const xs=st.filter(s=>x.ids.has(s.fieldId)&&s.season===x.season);return {season:x.season,names:nm(x.ids),cost:sum(xs,'cost'),income:sum(xs,'income'),net:sum(xs,'net')}});
+    return {crop,season:o.season,ids,multi:later.length>0,running:nm(o.ids),done:later.reduce((a,x)=>a+x.ids.size,0),next,
+      unclosed:[...ids].map(id=>({id,y:unclosedSeason(id)})).filter(x=>x.y!=null),
+      cost:sum(ss,'cost'),income:sum(ss,'income')-sub,sub,net:sum(ss,'net'),now:costToDate(ids,o.season,td),then:costToDate(ids,o.season-1,ly),
+      prev:ps.some(s=>s.cost||s.income)?{net:sum(ps,'net'),closed:ps.every(s=>s.closed)}:null}})}
 const lv=o=>Object.entries(o).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 function kpiHtml(g){const base={crop:g.crop,season:g.multi?g.season:'open'},d=g.then>0.5?(g.now-g.then)/g.then:null;
   const cmp=d==null?'':`<p class="note kcmp">Πέρσι τέτοια εποχή είχες ξοδέψει ${money(g.then)}. Φέτος ${money(g.now)}, ${Math.abs(d)<0.005?'το ίδιο':`<b class="${d>0?'neg':'pos'}">${d>0?'↑':'↓'} ${nf.format(Math.round(Math.abs(d)*100))}% ${d>0?'περισσότερα':'λιγότερα'}</b>`}.</p>`;
   return `<div class="card kcard"><div class="khead"><div class="row" style="justify-content:space-between"><h3>${cropChip(g.crop)} Χρονιά ${seasonName(g.season,g.crop)}</h3><span class="chip open">σε εξέλιξη</span></div>
-  ${g.multi?`<p class="note ksub"><b>${g.status}</b> · ${plural(g.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(g.names.join(', '))}</p>`:''}</div>
+  <p class="note ksub">${g.multi?`<b>συγκομιδή σε εξέλιξη</b> σε ${plural(g.running.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(g.running.join(', '))} · τελείωσαν ${nf.format(g.done)}<br>`:''}Η χρονιά κλείνει με ${harvestOf(g.crop)} του ${g.season}${g.multi?' σε όλα τα αγροτεμάχια':''}.</p>
+  ${g.unclosed.map(u=>`<p class="kwarn"><span>Στο «${esc(S.fields.get(u.id)?.name||'')}» η χρονιά <b>${seasonName(u.y)}</b> δεν έκλεισε (δεν σημειώθηκε «τέλος συγκομιδής»).</span><button type="button" data-act="closeSeason" data-arg="${u.id}|${u.y}">Κλείσιμο ${seasonName(u.y)}</button></p>`).join('')}</div>
   <div class="kpis">
     <button type="button" class="kpi out" data-act="logView" data-arg="${lv({...base,kind:'cost'})}"><span class="label">Έξοδα</span><span class="big">${money(g.cost)}</span><span class="note">πάτα για ανάλυση</span></button>
     <button type="button" class="kpi in" data-act="logView" data-arg="${lv({...base,kind:'income'})}"><span class="label">Έσοδα</span><span class="big">${money(g.income)}</span><span class="note">${g.sub?`και ${money(g.sub)} εκτίμηση επιδότησης`:'πωλήσεις και λοιπά'}</span></button>
     <button type="button" class="kpi" data-act="logView" data-arg="${lv(base)}"><span class="label">Καθαρό μέχρι σήμερα</span><span class="big ${signCls(g.net)}">${money(g.net)}</span><span class="note">${g.sub?'μαζί με την εκτίμηση επιδότησης':'έσοδα μείον έξοδα'}</span></button>
-  </div><div class="kfoot">${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div></div>`}
+  </div><div class="kfoot">${g.next.map(n=>`<button type="button" class="knext" data-act="logView" data-arg="${lv({crop:g.crop,season:n.season})}"><span><b>Νέα χρονιά ${seasonName(n.season)}</b> ξεκίνησε ήδη σε ${plural(n.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(n.names.join(', '))}</span><span class="num neg">${n.cost>0.004?'−'+money(n.cost):''}</span></button>`).join('')}${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div></div>`}
 let homeCrop='',homeQv='';
 function fieldTableHtml(fs,st){const crops=[...new Set(fs.map(f=>f.crop))];
   const rows=fs.map(f=>{const se=openSeason(f.id),s=st.find(x=>x.fieldId===f.id&&x.season===se),p=st.find(x=>x.fieldId===f.id&&x.season===se-1),has=s&&(s.cost||s.income);
