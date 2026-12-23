@@ -203,6 +203,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hometools{justify-content:flex-end;gap:8px}
 .kgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.mtops{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 12px}.mtops>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
 .kcard h3{display:flex;align-items:center;gap:8px;margin:0}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .kpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk);box-shadow:none;cursor:pointer;min-height:0;font:inherit;color:inherit}
@@ -1018,6 +1019,29 @@ function homeGroups(fs,st){const g=new Map();
       cost:sum(ss,'cost'),income:sum(ss,'income')-sub,sub,net:sum(ss,'net'),now:costToDate(ids,o.season,td),then:costToDate(ids,o.season-1,ly),
       prev:ps.some(s=>s.cost||s.income)?{net:sum(ps,'net'),closed:ps.every(s=>s.closed)}:null}})}
 const lv=o=>Object.entries(o).filter(([,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
+// Olive fruit picked and milled in one crop year: each milling with the estimate of the harvest days it covers
+// (harvest days of that field after its previous milling), the weighed kilos and the oil; then what is still to mill.
+function millRows(crop,season){const rows=[],wait=[];
+  for(const f of fieldsSorted()){if(f.crop!==crop)continue;const es=[...S.entries.values()].filter(e=>e.fieldId===f.id&&e.kind==='work'&&e.season===season);
+    const hv=es.filter(e=>HARVEST.has(e.task)&&num(e.kgFruit)>0).sort((a,b)=>a.date.localeCompare(b.date)),ms=es.filter(e=>MILL.has(e.task)).sort((a,b)=>a.date.localeCompare(b.date));let prev='';
+    for(const m of ms){const est=hv.filter(h=>h.date>prev&&h.date<=m.date).reduce((a,h)=>a+num(h.kgFruit),0);rows.push({f,date:m.date,est,real:num(m.kgFruit),oil:num(m.kgOil)});prev=m.date}
+    const left=hv.filter(h=>h.date>prev).reduce((a,h)=>a+num(h.kgFruit),0);if(left>0)wait.push({f,est:left,from:hv.find(h=>h.date>prev).date})}
+  return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.f.name.localeCompare(b.f.name,'el')),wait}}
+function millHtml(g){if(g.crop!=='olive')return '';const {rows,wait}=millRows(g.crop,g.season);if(!rows.length&&!wait.length)return '';
+  const sum=(a,k)=>a.reduce((x,r)=>x+r[k],0),est=sum(rows,'est'),real=sum(rows,'real'),oil=sum(rows,'oil'),w=sum(wait,'est');
+  const pct=(o,f)=>f?nf.format(Math.round(o/f*1000)/10)+'%':'–',diff=(r,e)=>e?`<span class="${r>=e?'pos':'neg'}">${r>=e?'+':'−'}${nf.format(Math.abs(r-e))}</span>`:'–';
+  return `<div class="card mcard"><div class="row" style="justify-content:space-between"><h2>${cropChip(g.crop)} Συγκομιδή και άλεση · ${seasonName(g.season,g.crop)}</h2></div>
+  <div class="mtops"><div><span class="label">Μαζεύτηκαν</span><span class="big">≈ ${nf.format(est+w)} κ.</span><span class="note">εκτίμηση από τις μέρες μαζέματος</span></div>
+    <div><span class="label">Αλέστηκαν</span><span class="big">${nf.format(real)} κ.</span><span class="note">ζυγαριά ελαιουργείου${est?` · εκτίμηση ${nf.format(est)}`:''}</span></div>
+    <div><span class="label">Προς άλεση</span><span class="big">${w?'≈ '+nf.format(w)+' κ.':'–'}</span><span class="note">${w?'μαζεμένος, δεν αλέστηκε ακόμα':'όλος ο καρπός αλέστηκε'}</span></div>
+    <div><span class="label">Λάδι</span><span class="big">${nf.format(oil)} κ.</span><span class="note">απόδοση ${pct(oil,real)}</span></div></div>
+  ${rows.length?`<div class="tablewrap"><table class="rep"><thead><tr><th>Άλεση</th><th>Αγροτεμάχιο</th><th class="r">Καρπός εκτίμηση</th><th class="r">Καρπός πραγματικός</th><th class="r">Διαφορά</th><th class="r">Λάδι</th><th class="r">Απόδοση</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${esc(r.f.name)}</td><td class="r">${r.est?'≈ '+nf.format(r.est):'–'}</td><td class="r">${nf.format(r.real)}</td><td class="r">${diff(r.real,r.est)}</td><td class="r">${nf.format(r.oil)}</td><td class="r">${pct(r.oil,r.real)}</td></tr>`).join('')}
+    <tr class="totrow"><td colspan="2"><b>Σύνολο αλεσμένου</b></td><td class="r"><b>${est?'≈ '+nf.format(est):'–'}</b></td><td class="r"><b>${nf.format(real)}</b></td><td class="r"><b>${diff(real,est)}</b></td><td class="r"><b>${nf.format(oil)}</b></td><td class="r"><b>${pct(oil,real)}</b></td></tr>
+    ${wait.map(x=>`<tr><td><span class="chip open">προς άλεση</span></td><td>${esc(x.f.name)} <span class="note">από ${fmtDate(x.from)}</span></td><td class="r">≈ ${nf.format(x.est)}</td><td class="r">–</td><td></td><td class="r">–</td><td></td></tr>`).join('')}
+    ${wait.length?`<tr class="totrow"><td colspan="2"><b>Σύνολο καρπού</b></td><td class="r"><b>≈ ${nf.format(est+w)}</b></td><td class="r"><b>${nf.format(real)}</b> <span class="note">+ ≈ ${nf.format(w)} προς άλεση</span></td><td></td><td class="r"><b>${nf.format(oil)}</b></td><td></td></tr>`:''}
+  </tbody></table></div>`:`<p class="note">Δεν έχει γίνει άλεση ακόμα.</p>`}
+  <p class="note">Η εκτίμηση κάθε άλεσης είναι τα κιλά των ημερών μαζέματος του ίδιου αγροτεμαχίου από την προηγούμενη άλεση ως εκείνη.</p></div>`}
 function kpiHtml(g){const base={crop:g.crop,season:g.multi?g.season:'open'},d=g.then>0.5?(g.now-g.then)/g.then:null;
   const cmp=d==null?'':`<p class="note kcmp">Πέρσι τέτοια εποχή είχες ξοδέψει ${money(g.then)}. Φέτος ${money(g.now)}, ${Math.abs(d)<0.005?'το ίδιο':`<b class="${d>0?'neg':'pos'}">${d>0?'↑':'↓'} ${nf.format(Math.round(Math.abs(d)*100))}% ${d>0?'περισσότερα':'λιγότερα'}</b>`}.</p>`;
   return `<div class="card kcard"><div class="khead"><div class="row" style="justify-content:space-between"><h3>${cropChip(g.crop)} Χρονιά ${seasonName(g.season,g.crop)}</h3>${g.running.length?'<span class="chip open">σε εξέλιξη</span>':'<span class="chip closed">τέλος συγκομιδής</span>'}</div>
@@ -1105,7 +1129,7 @@ function renderHome(){if(document.activeElement?.closest('#remForm,#dpForm,#home
   el.innerHTML=`${guideHtml(fs)}
   <div class="row hometools"><button type="button" data-act="remNew">+ Υπενθύμιση</button><button class="primary" data-act="newEntry">+ Νέα καταχώριση</button></div>
   ${remFormHtml()}${remindersHtml()}${debtsHtml()}
-  ${gs.length?`<div class="grid kgrid">${gs.map(kpiHtml).join('')}</div>${tot}`:''}
+  ${gs.length?`<div class="grid kgrid">${gs.map(kpiHtml).join('')}</div>${tot}${gs.map(millHtml).join('')}`:''}
   ${fieldTableHtml(fs.filter(f=>!rentNow(f)),st)}${rentedHtml(fs.filter(f=>rentNow(f)),st)}
   <div class="grid home-side">${recentHtml()}${wxF?'<div class="card" id="homeWx"><h2>Καιρός</h2><p class="note">Φορτώνω τον καιρό…</p></div>':''}${lastYearHtml()}${oilHtml(st)}${dieselHtml()}</div>
   ${profitBarsHtml(fs,st)}
