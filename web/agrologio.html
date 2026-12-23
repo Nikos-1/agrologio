@@ -203,6 +203,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hometools{justify-content:flex-end;gap:8px}
 .kgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
+.mcard th.c,.mcard td.c{text-align:center;font-variant-numeric:tabular-nums}
 .mtops{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0 12px}.mtops>div{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
 .kcard h3{display:flex;align-items:center;gap:8px;margin:0}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
@@ -1029,19 +1030,19 @@ function millRows(crop,season){const rows=[],wait=[];
   return {rows:rows.sort((a,b)=>a.date.localeCompare(b.date)||a.f.name.localeCompare(b.f.name,'el')),wait}}
 function millHtml(g){if(g.crop!=='olive')return '';const {rows,wait}=millRows(g.crop,g.season);if(!rows.length&&!wait.length)return '';
   const sum=(a,k)=>a.reduce((x,r)=>x+r[k],0),est=sum(rows,'est'),real=sum(rows,'real'),oil=sum(rows,'oil'),w=sum(wait,'est');
-  const pct=(o,f)=>f?nf.format(Math.round(o/f*1000)/10)+'%':'–',diff=(r,e)=>e?`<span class="${r>=e?'pos':'neg'}">${r>=e?'+':'−'}${nf.format(Math.abs(r-e))}</span>`:'–';
+  const yld=(o,f)=>o&&f?nfq.format(Math.round(f/o*100)/100):'–';
   return `<div class="card mcard"><div class="row" style="justify-content:space-between"><h2>${cropChip(g.crop)} Συγκομιδή και άλεση · ${seasonName(g.season,g.crop)}</h2></div>
   <div class="mtops"><div><span class="label">Μαζεύτηκαν</span><span class="big">≈ ${nf.format(est+w)} κ.</span><span class="note">εκτίμηση από τις μέρες μαζέματος</span></div>
     <div><span class="label">Αλέστηκαν</span><span class="big">${nf.format(real)} κ.</span><span class="note">ζυγαριά ελαιουργείου${est?` · εκτίμηση ${nf.format(est)}`:''}</span></div>
     <div><span class="label">Προς άλεση</span><span class="big">${w?'≈ '+nf.format(w)+' κ.':'–'}</span><span class="note">${w?'μαζεμένος, δεν αλέστηκε ακόμα':'όλος ο καρπός αλέστηκε'}</span></div>
-    <div><span class="label">Λάδι</span><span class="big">${nf.format(oil)} κ.</span><span class="note">απόδοση ${pct(oil,real)}</span></div></div>
-  ${rows.length?`<div class="tablewrap"><table class="rep"><thead><tr><th>Άλεση</th><th>Αγροτεμάχιο</th><th class="r">Καρπός εκτίμηση</th><th class="r">Καρπός πραγματικός</th><th class="r">Διαφορά</th><th class="r">Λάδι</th><th class="r">Απόδοση</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${esc(r.f.name)}</td><td class="r">${r.est?'≈ '+nf.format(r.est):'–'}</td><td class="r">${nf.format(r.real)}</td><td class="r">${diff(r.real,r.est)}</td><td class="r">${nf.format(r.oil)}</td><td class="r">${pct(r.oil,r.real)}</td></tr>`).join('')}
-    <tr class="totrow"><td colspan="2"><b>Σύνολο αλεσμένου</b></td><td class="r"><b>${est?'≈ '+nf.format(est):'–'}</b></td><td class="r"><b>${nf.format(real)}</b></td><td class="r"><b>${diff(real,est)}</b></td><td class="r"><b>${nf.format(oil)}</b></td><td class="r"><b>${pct(oil,real)}</b></td></tr>
-    ${wait.map(x=>`<tr><td><span class="chip open">προς άλεση</span></td><td>${esc(x.f.name)} <span class="note">από ${fmtDate(x.from)}</span></td><td class="r">≈ ${nf.format(x.est)}</td><td class="r">–</td><td></td><td class="r">–</td><td></td></tr>`).join('')}
-    ${wait.length?`<tr class="totrow"><td colspan="2"><b>Σύνολο καρπού</b></td><td class="r"><b>≈ ${nf.format(est+w)}</b></td><td class="r"><b>${nf.format(real)}</b> <span class="note">+ ≈ ${nf.format(w)} προς άλεση</span></td><td></td><td class="r"><b>${nf.format(oil)}</b></td><td></td></tr>`:''}
+    <div><span class="label">Λάδι</span><span class="big">${nf.format(oil)} κ.</span><span class="note">απόδοση ${yld(oil,real)} κιλά καρπού ανά κιλό λαδιού</span></div></div>
+  ${rows.length?`<div class="tablewrap"><table class="rep"><thead><tr><th>Άλεση</th><th>Αγροτεμάχιο</th><th class="c">Καρπός εκτίμηση</th><th class="c">Καρπός πραγματικός</th><th class="c">Λάδι</th><th class="c">Απόδοση</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${esc(r.f.name)}</td><td class="c">${r.est?'≈ '+nf.format(r.est):'–'}</td><td class="c">${nf.format(r.real)}</td><td class="c">${nf.format(r.oil)}</td><td class="c">${yld(r.oil,r.real)}</td></tr>`).join('')}
+    <tr class="totrow"><td colspan="2"><b>Σύνολο αλεσμένου</b></td><td class="c"><b>${est?'≈ '+nf.format(est):'–'}</b></td><td class="c"><b>${nf.format(real)}</b></td><td class="c"><b>${nf.format(oil)}</b></td><td class="c"><b>${yld(oil,real)}</b></td></tr>
+    ${wait.map(x=>`<tr><td><span class="chip open">προς άλεση</span></td><td>${esc(x.f.name)} <span class="note">από ${fmtDate(x.from)}</span></td><td class="c">≈ ${nf.format(x.est)}</td><td class="c">–</td><td class="c">–</td><td></td></tr>`).join('')}
+    ${wait.length?`<tr class="totrow"><td colspan="2"><b>Σύνολο καρπού</b></td><td class="c"><b>≈ ${nf.format(est+w)}</b></td><td class="c"><b>${nf.format(real)}</b><br><span class="note">+ ≈ ${nf.format(w)} προς άλεση</span></td><td class="c"><b>${nf.format(oil)}</b></td><td></td></tr>`:''}
   </tbody></table></div>`:`<p class="note">Δεν έχει γίνει άλεση ακόμα.</p>`}
-  <p class="note">Η εκτίμηση κάθε άλεσης είναι τα κιλά των ημερών μαζέματος του ίδιου αγροτεμαχίου από την προηγούμενη άλεση ως εκείνη.</p></div>`}
+  <p class="note">Απόδοση: πόσα κιλά καρπού χρειάστηκαν για 1 κιλό λάδι. Η εκτίμηση κάθε άλεσης είναι τα κιλά των ημερών μαζέματος του ίδιου αγροτεμαχίου από την προηγούμενη άλεση ως εκείνη.</p></div>`}
 function kpiHtml(g){const base={crop:g.crop,season:g.multi?g.season:'open'},d=g.then>0.5?(g.now-g.then)/g.then:null;
   const cmp=d==null?'':`<p class="note kcmp">Πέρσι τέτοια εποχή είχες ξοδέψει ${money(g.then)}. Φέτος ${money(g.now)}, ${Math.abs(d)<0.005?'το ίδιο':`<b class="${d>0?'neg':'pos'}">${d>0?'↑':'↓'} ${nf.format(Math.round(Math.abs(d)*100))}% ${d>0?'περισσότερα':'λιγότερα'}</b>`}.</p>`;
   return `<div class="card kcard"><div class="khead"><div class="row" style="justify-content:space-between"><h3>${cropChip(g.crop)} Χρονιά ${seasonName(g.season,g.crop)}</h3>${g.running.length?'<span class="chip open">σε εξέλιξη</span>':'<span class="chip closed">τέλος συγκομιδής</span>'}</div>
