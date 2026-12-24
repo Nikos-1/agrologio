@@ -728,7 +728,7 @@ let tombWrite=Promise.resolve();
 function noteTombs(list,clear){if(!db||(!list.length&&!clear?.length))return;const t=Date.now(),d={fields:{...S.deleted.fields},entries:{...S.deleted.entries}};
   for(const [c,id,tt] of list)if(d[c])d[c][id]=Math.max(num(d[c][id]),tt||t);for(const [c,id] of clear||[])if(d[c])delete d[c][id];
   for(const c of ['fields','entries'])for(const [id,x] of Object.entries(d[c]))if(t-x>TOMB_KEEP)delete d[c][id];
-  S.deleted=d;tombWrite=tombWrite.then(()=>db.doc('settings/deleted').set({...d,updatedAt:t})).catch(()=>{})}
+  S.deleted=d;tombWrite=tombWrite.then(()=>db.doc('settings/deleted').set({...d,updatedAt:t})).catch(e=>toast('Δεν γράφτηκε το σημάδι διαγραφής ('+(e?.message||e?.code||e)+'). Αν συγχρονίσεις με το κινητό, ό,τι σβήστηκε μπορεί να ξαναέρθει.'))}
 // The time a record last changed (older records have only createdAt, or nothing).
 const stampOf=x=>num(x?.updatedAt)||num(x?.createdAt)||0;
 // Bring a copy from the other device: new records come in, a record changed on both keeps the later change,
@@ -1177,7 +1177,7 @@ function renderFieldSelects(){
   const opts=fs.filter(f=>!rentNow(f)).map(op).join('')+(out.length?`<optgroup label="Νοικιασμένα σε άλλους (μόνο ενοίκιο)">${out.map(op).join('')}</optgroup>`:'');
   const ef=$('#eField'),v=ef.value;ef.innerHTML=fs.length?'<option value="" disabled>Διάλεξε αγροτεμάχιο…</option>'+opts+(fs.some(f=>f.crop==='olive'&&!rentNow(f))?`<option value="${MILL_PICK}">Άλεση ελιάς (από ένα ή περισσότερα αγροτεμάχια)</option>`:'')+`<option value="${FARM}">Όλο το κτήμα (κοινό έξοδο ή πώληση από όλα)</option>`:'<option value="">Πρόσθεσε πρώτα ένα αγροτεμάχιο</option>';if(v&&(S.fields.has(v)||(v===FARM&&fs.length)))ef.value=v;else ef.value='';
   renderLogControls();const seasons=allSeasons();
-  const rs=$('#repSeason'),rsv=rs.value;rs.innerHTML='<option value="closed">Τελευταία ολοκληρωμένη</option><option value="open">Τρέχουσα (σε εξέλιξη)</option><option value="">Όλες οι χρονιές</option>'+seasons.map(y=>`<option value="${y}">${seasonOpt(y)}</option>`).join('');if(rsv&&[...rs.options].some(o=>o.value===rsv))rs.value=rsv;else rs.value=[...S.fields.keys()].some(id=>lastClosed(id)!=null)?'closed':'open';
+  const rs=$('#repSeason'),rsv=rs.value;rs.innerHTML='<option value="closed">Τελευταία ολοκληρωμένη</option><option value="open">Τρέχουσα (μαζί με τη φετινή συγκομιδή)</option><option value="">Όλες οι χρονιές</option>'+seasons.map(y=>`<option value="${y}">${seasonOpt(y)}</option>`).join('');if(rsv&&[...rs.options].some(o=>o.value===rsv))rs.value=rsv;else rs.value=[...S.fields.keys()].some(id=>lastClosed(id)!=null)?'closed':'open';
   if(!editing)syncEntryForm(false);
 }
 
@@ -2631,7 +2631,7 @@ function repLabel(sel,st){const names=[...new Set(st.map(s=>seasonName(s.season,
 function filteredStats(sel){let st=stats();
   // «Τελευταία ολοκληρωμένη»: the last closed harvest of each field; «Τρέχουσα»: the year in progress. Never mixed.
   if(sel==='closed'||sel==='current')st=st.filter(s=>s.closed&&s.season===lastClosed(s.fieldId));
-  else if(sel==='open')st=st.filter(s=>s.season===openSeason(s.fieldId)&&!s.closed);
+  else if(sel==='open'){const cur=new Map();const y=fid=>{if(!cur.has(fid)){const si=startInfo(fid);cur.set(fid,si?.state==='ready'?si.y-1:openSeason(fid))}return cur.get(fid)};st=st.filter(s=>s.season===y(s.fieldId))}
   else if(sel)st=st.filter(s=>s.season===+sel);
   return st.sort((a,b)=>b.season-a.season||S.fields.get(a.fieldId).name.localeCompare(S.fields.get(b.fieldId).name,'el'))}
 const pm=v=>money(v).replace(/ /g,' ');
@@ -2813,7 +2813,8 @@ async function importBackup(file){const box=$('#bkConfirm');let o;
   const plan0=syncPlan(fields,entries,o.deleted);
   const planFor=skipDup=>skipDup&&dupIds.size?syncPlan(fields,entries.filter(([id])=>!dupIds.has(id)),o.deleted):plan0;
   let plan=planFor(dupIds.size>0);
-  box.innerHTML=`<span>Το αρχείο${when} έχει <b>${fields.length}</b> ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και <b>${entries.length}</b> ${entries.length===1?'καταχώριση':'καταχωρίσεις'}.${bad?` <b class="neg">${bad===1?'1 χαλασμένη εγγραφή θα αγνοηθεί':bad+' χαλασμένες εγγραφές θα αγνοηθούν'}.</b>`:''}</span>
+  const future=[...fields,...entries].filter(([,d])=>stampOf(d)>Date.now()+15*60e3).length;
+  box.innerHTML=`${future?`<p class="kwarn"><span>${plural(future,'εγγραφή του αρχείου έχει','εγγραφές του αρχείου έχουν')} ώρα αλλαγής <b>στο μέλλον</b>: το ρολόι της άλλης συσκευής πάει μπροστά. Στον συγχρονισμό αυτές θα κερδίζουν πάντα. Διόρθωσε την ώρα της συσκευής και φτιάξε ξανά το αντίγραφο.</span></p>`:''}<span>Το αρχείο${when} έχει <b>${fields.length}</b> ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και <b>${entries.length}</b> ${entries.length===1?'καταχώριση':'καταχωρίσεις'}.${bad?` <b class="neg">${bad===1?'1 χαλασμένη εγγραφή θα αγνοηθεί':bad+' χαλασμένες εγγραφές θα αγνοηθούν'}.</b>`:''}</span>
     <label class="check"><input type="radio" name="bkMode" value="merge" checked> <span><b>Συγχρονισμός</b>: μπαίνουν όσα λείπουν, όπου άλλαξε κάτι και στις δύο συσκευές κρατιέται η πιο πρόσφατη αλλαγή, και ό,τι σβήστηκε στη μία σβήνεται και στην άλλη. Εδώ: <span id="bkPlanTxt">${planTxt(plan.n)}</span>.</span></label>
     ${dupIds.size?`<label class="check" id="bkDupWrap"><input type="checkbox" id="bkSkipDup" checked> <span><b class="neg">${dupIds.size===1?'1 καταχώριση μοιάζει διπλή':dupIds.size+' καταχωρίσεις μοιάζουν διπλές'}</b> (ίδιο αγροτεμάχιο, ημερομηνία, εργασία και ποσό με κάποια που ήδη έχεις). Να μη μπουν.</span></label>`:''}
     <label class="check"><input type="radio" name="bkMode" value="replace"> <span><b>Αντικατάσταση όλων</b>: η εφαρμογή γυρνά όπως ήταν στο αντίγραφο, μαζί με τις ρυθμίσεις του αν είναι τσεκαρισμένες παρακάτω. Ό,τι δεν υπάρχει στο αρχείο σβήνεται.</span></label>
@@ -2854,7 +2855,7 @@ const normWord=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toUpperCa
 // all=true: everything (fresh start). all=false: only the entries; fields stay, settings too unless ticked.
 function openWipe(all){const phrase=all?'ΔΙΑΓΡΑΦΗ ΟΛΩΝ':'ΔΙΑΓΡΑΦΗ ΚΑΤΑΧΩΡΙΣΕΩΝ';
   const nE=S.entries.size,nF=S.fields.size;const box=$('#wipeBox');box.hidden=false;
-  box.innerHTML=`<b>Θα διαγραφούν οριστικά:</b><ul><li>${plural(nE,'καταχώριση','καταχωρίσεις')} (εργασίες, έξοδα, έσοδα)</li>${all?`<li>${plural(nF,'αγροτεμάχιο','αγροτεμάχια')}, μαζί με τα όρια KML</li><li>οι ρυθμίσεις (μεροκάματα, επιδοτήσεις)</li>`:''}</ul>${all?'<p class="note">Μετά η εφαρμογή θα είναι άδεια και θα ξεκινήσεις προσθέτοντας αγροτεμάχια.</p>':`<p class="note">Θα μείνουν ${nF===1?'το αγροτεμάχιο':`τα ${nF} αγροτεμάχια`} με τα όρια KML.</p><label class="check"><input type="checkbox" id="wipeSets"> Να σβηστούν και οι ρυθμίσεις (μεροκάματα, επιδοτήσεις, ελαιουργείο)</label>`}
+  box.innerHTML=`<b>Θα διαγραφούν οριστικά:</b><ul><li>${plural(nE,'καταχώριση','καταχωρίσεις')} (εργασίες, έξοδα, έσοδα)</li>${all?`<li>${plural(nF,'αγροτεμάχιο','αγροτεμάχια')}, μαζί με τα όρια KML</li><li>οι ρυθμίσεις (μεροκάματα, επιδοτήσεις)</li>`:''}</ul>${all?'<p class="note">Μετά η εφαρμογή θα είναι άδεια και θα ξεκινήσεις προσθέτοντας αγροτεμάχια. Αν μετά κάνεις «Συγχρονισμό» με αντίγραφο από το κινητό, θα ξαναέρθουν όλα όσα έχει εκείνο.</p>':`<p class="note">Θα μείνουν ${nF===1?'το αγροτεμάχιο':`τα ${nF} αγροτεμάχια`} με τα όρια KML.</p><label class="check"><input type="checkbox" id="wipeSets"> Να σβηστούν και οι ρυθμίσεις (μεροκάματα, επιδοτήσεις, ελαιουργείο)</label>`}
    <div class="row"><button type="button" id="wipeBackup">Εξαγωγή αντιγράφου πρώτα</button><span class="note" id="wipeBkNote"></span></div>
    <label class="f">Για επιβεβαίωση γράψε <code>${phrase}</code><input id="wipeInput" autocomplete="off" spellcheck="false" placeholder="${phrase}"></label>
    <div class="row"><button type="button" class="solid-danger" id="wipeGo" disabled>Οριστική διαγραφή</button><button type="button" id="wipeCancel">Ακύρωση</button></div>`;

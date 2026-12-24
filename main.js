@@ -424,6 +424,9 @@ async function restoreFromBackup() {
   const pick = { f: path.basename(file) };
   const nd = tryOpen(file);
   if (!nd) return dialog.showErrorBox('Αγρολόγιο', 'Το αντίγραφο δεν ανοίγει.');
+  // Only a copy of Αγρολόγιο (it has the fields and entries tables), never any other .sqlite file.
+  const tables = (() => { try { return nd.exec("SELECT name FROM sqlite_master WHERE type = 'table'")[0]?.values.map(v => v[0]) || []; } catch { return []; } })();
+  if (!tables.includes('fields') || !tables.includes('entries')) { try { nd.close(); } catch {} return dialog.showErrorBox('Αγρολόγιο', 'Αυτό το αρχείο δεν είναι αντίγραφο του Αγρολογίου.'); }
   backupFile('πριν-την-επαναφορά', stamp(), 5);
   const old = db; db = nd;
   try { createSchema(); persist(); } catch (err) { db = old; try { nd.close(); } catch {} return dialog.showErrorBox('Αγρολόγιο', 'Δεν έγινε η επαναφορά: ' + (err.code || err.message)); }
