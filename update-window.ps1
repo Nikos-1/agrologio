@@ -219,6 +219,12 @@ function Start-Installer($status) {
   try {
     Block-Shutdown
     $arguments = (@($status.args) | ForEach-Object { ConvertTo-Argument $_ }) -join ' '
+    # Ο εγκαταστάτης τρέχει με δικαιώματα διαχειριστή: πρώτα ελέγχουμε ότι είναι ακριβώς αυτός που κατέβηκε (sha512 του latest.yml).
+    if ($status.sha512) {
+      $stream = [System.IO.File]::OpenRead($status.installer)
+      try { $hash = [Convert]::ToBase64String([System.Security.Cryptography.SHA512]::Create().ComputeHash($stream)) } finally { $stream.Dispose() }
+      if ($hash -ne $status.sha512) { throw 'installer hash mismatch' }
+    }
     $script:installer = Start-Process -FilePath $status.installer -ArgumentList $arguments -PassThru
     $null = $script:installer.Handle   # χωρίς αυτό το ExitCode μένει κενό
   } catch {

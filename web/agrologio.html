@@ -2855,7 +2855,7 @@ function openWipe(all){const phrase=all?'ΔΙΑΓΡΑΦΗ ΟΛΩΝ':'ΔΙΑΓΡ�
   $('#wipeCancel').onclick=()=>{box.hidden=true;box.innerHTML=''};
   $('#wipeBackup').onclick=async()=>{const ok=await exportBackup();$('#wipeBkNote').textContent=ok?'Το αντίγραφο αποθηκεύτηκε. Μπορείς να συνεχίσεις.':'Δεν αποθηκεύτηκε αντίγραφο.'};
   goBtn.onclick=async()=>{if(normWord(inp.value)!==phrase)return;goBtn.disabled=true;goBtn.textContent='Διαγραφή…';
-    try{if(!all){const sets=$('#wipeSets')?.checked;try{await window.katastixoNative?.backup?.('πριν-τη-διαγραφή')}catch{}
+    try{if(!all){const sets=$('#wipeSets')?.checked;try{await window.katastixoNative?.backup?.('πριν-τη-διαγραφή')}catch(e){if(!confirm(`Δεν πάρθηκε αντίγραφο ασφαλείας πριν τη διαγραφή (${e?.message||e}).\n\nΑν συνεχίσεις, οι καταχωρίσεις δεν θα μπορούν να επανέλθουν από αντίγραφο. Να γίνει η διαγραφή;`)){goBtn.disabled=false;goBtn.textContent='Διαγραφή';return}}
         await writeMany([...[...S.entries.keys(),...S.extra.keys()].map(id=>({c:'entries',id,del:true})),...[...S.entries.values(),...S.extra.values()].flatMap(e=>e.photos||[]).map(id=>({c:'photos',id,del:true})),...(sets&&S.settingsSaved?[S.settings.crops&&Object.keys(S.settings.crops).length?{c:'settings',id:'main',data:{crops:S.settings.crops}}:{c:'settings',id:'main',del:true}]:[])]);
         box.hidden=true;box.innerHTML='';$('#logSearch').value='';logOpen.clear();lineEdit=null;logConfirm=null;lastSaved=null;editing=null;$('#logSeason').value='';$('#repSeason').value='closed';resetEntry();go('home');
         toast(`Οι καταχωρίσεις διαγράφηκαν${sets?' μαζί με τις ρυθμίσεις':''}. Τα αγροτεμάχια έμειναν.`);return}

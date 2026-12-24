@@ -84,6 +84,13 @@ const backupDir = () => {
   catch (e) { log('backups folder', backupDirPath, e.code || e.message); backupDirPath = localBackups(); try { fs.mkdirSync(backupDirPath, { recursive: true }); } catch (e2) { log('backups folder', backupDirPath, e2.code || e2.message); } }
   return backupDirPath;
 };
+// Every folder that can hold copies: the chosen one and <userData>\backups (used when the chosen one refuses a copy).
+const backupDirs = () => [...new Set([backupDir(), localBackups()].map(d => path.resolve(d)))];
+function backupFiles(ext) {
+  const out = [];
+  for (const dir of backupDirs()) { try { for (const f of fs.readdirSync(dir)) if (f.endsWith(ext)) out.push({ f, dir, file: path.join(dir, f), t: fs.statSync(path.join(dir, f)).mtimeMs }); } catch {} }
+  return out.sort((a, b) => b.t - a.t);
+}
 // A backup that could not be made is never fatal: it is logged and the user is told once per run (after the window is up).
 let backupWarned = false, backupWarnWin = null, backupWarnPending = null;
 function warnBackup(what, err) {
@@ -115,8 +122,10 @@ function backupFile(prefix, name, keep) {
     dir = localBackups(); fs.mkdirSync(dir, { recursive: true });
     fs.copyFileSync(dbPath, path.join(dir, `${prefix}-${name}.sqlite`));
   }
+  // The photos of that moment go with the copy, under the same name (so a restore of an older copy also gets its photos).
+  try { copyPhotosTo(path.join(dir, `${prefix}-${name}.photos`)); } catch (e) { log('photos copy', prefix, e.code || e.message); }
   const mine = fs.readdirSync(dir).filter(f => f.startsWith(prefix + '-') && f.endsWith('.sqlite')).map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-  for (const o of mine.slice(keep)) fs.rmSync(path.join(dir, o.f), { force: true });
+  for (const o of mine.slice(keep)) { fs.rmSync(path.join(dir, o.f), { force: true }); fs.rmSync(path.join(dir, o.f.replace(/\.sqlite$/, '.photos')), { force: true }); }
 }
 
 // A daily copy in the user's OneDrive (or another folder they pick), so a broken computer does not take the data with it.
@@ -131,10 +140,11 @@ const CLOUD_PREFIX = 'Αγρολόγιο-';
 // One copy of the photos next to the daily copies (not .sqlite, so it is never offered as a copy of the data). Rewritten only when photos changed.
 const CLOUD_PHOTOS = 'Αγρολόγιο-φωτογραφίες.photos', BACKUP_PHOTOS = 'φωτογραφίες.photos';
 function copyPhotosTo(dest) {
-  if (!photosPath || !fs.existsSync(photosPath)) return;
-  try { if (fs.existsSync(dest) && fs.statSync(dest).mtimeMs >= fs.statSync(photosPath).mtimeMs) return; } catch {}
+  const src = photosPath || path.join(app.getPath('userData'), 'katastixo-photos.sqlite');
+  if (!fs.existsSync(src) || fs.statSync(src).size === 0) return;
+  try { if (fs.existsSync(dest) && fs.statSync(dest).mtimeMs >= fs.statSync(src).mtimeMs) return; } catch {}
   const tmp = dest + '.tmp';
-  try { fs.copyFileSync(photosPath, tmp); renameRetry(tmp, dest); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  try { fs.copyFileSync(src, tmp); renameRetry(tmp, dest); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
 }
 // Photos from another file (an older copy where they were kept with the data, or the photos copy next to a restored one): added, never removed.
 function mergePhotos(src) {
@@ -145,7 +155,13 @@ function mergePhotos(src) {
 const photoSchema = d => d.run(`CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, data TEXT NOT NULL CHECK (json_valid(data)), updated_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 function openPhotos() {
   photosPath = path.join(app.getPath('userData'), 'katastixo-photos.sqlite');
-  pdb = (fs.existsSync(photosPath) && tryOpen(photosPath)) || (fs.existsSync(path.join(backupDir(), BACKUP_PHOTOS)) && tryOpen(path.join(backupDir(), BACKUP_PHOTOS))) || new SQL.Database();
+  pdb = fs.existsSync(photosPath) ? tryOpen(photosPath) : null;
+  if (!pdb && fs.existsSync(photosPath) && fs.statSync(photosPath).size > 0) {
+    const aside = photosPath.replace(/\.sqlite$/, `-χαλασμένο-${stamp()}.sqlite`);
+    try { fs.renameSync(photosPath, aside); log('damaged photos kept as', aside); } catch (e) { log('could not move damaged photos', e.code || e.message); }
+  }
+  if (!pdb) for (const o of backupFiles('.photos')) { pdb = tryOpen(o.file); if (pdb) { log('photos from copy', o.file); break; } }
+  if (!pdb) pdb = new SQL.Database();
   photoSchema(pdb); persistPhotos();
 }
 // Photos still inside the data file (before 0.13.0, or a restored older copy): moved to the photos file, then the data file is made small again.
@@ -192,11 +208,10 @@ async function recoverDb() {
     try { fs.renameSync(dbPath, broken); log('damaged db kept as', broken); } catch (e) { log('could not move damaged db', e.code || e.message); }
     return broken;
   };
-  const dir = backupDir();
   // A finished write that was not yet renamed (power cut between the two steps) is the newest copy there is.
   const cands = [];
   try { const t = dbPath + '.tmp'; if (fs.existsSync(t)) cands.push({ file: t, t: fs.statSync(t).mtimeMs, tmp: true }); } catch {}
-  try { cands.push(...fs.readdirSync(dir).filter(f => f.endsWith('.sqlite')).map(f => ({ file: path.join(dir, f), t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t)); } catch (e) { log('backups list', e.code || e.message); }
+  try { cands.push(...backupFiles('.sqlite')); } catch (e) { log('backups list', e.code || e.message); }
   for (const c of cands) {
     const d = tryOpen(c.file); if (!d) continue;
     const when = new Date(c.t).toLocaleString('el-GR');
@@ -358,7 +373,6 @@ handle('file:save', async (e, filename, bytes) => {
 // Wipe: replace the database with a brand-new, empty one (no seed).
 handle('db:reset', () => {
   backupFile('πριν-τη-διαγραφή', stamp(), 5);
-  try { if (fs.existsSync(photosPath)) fs.copyFileSync(photosPath, path.join(backupDir(), `φωτογραφίες-πριν-τη-διαγραφή-${stamp()}.photos`)); } catch (e) { log('photos before wipe', e.code || e.message); }
   // The new empty database replaces the old one only once it is on disk (a full disk leaves everything as it was).
   const old = db;
   db = new SQL.Database();
@@ -387,12 +401,11 @@ handle('cloud:pick', async e => {
 // Αρχείο → Επαναφορά από αντίγραφο…: the newest copies with their date and size; the current data is kept as a copy first.
 async function restoreFromBackup() {
   const win = BrowserWindow.getAllWindows()[0];
-  const dir = backupDir();
-  const files = fs.readdirSync(dir).filter(f => f.endsWith('.sqlite')).map(f => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+  const files = backupFiles('.sqlite');
   const list = [];
   for (const o of files) {
     if (list.length >= 5) break;
-    const d = tryOpen(path.join(dir, o.f)); if (!d) continue;
+    const d = tryOpen(o.file); if (!d) continue;
     let n = [0, 0]; try { n = d.exec('SELECT (SELECT count(*) FROM fields), (SELECT count(*) FROM entries)')[0].values[0]; } catch {}
     d.close();
     const kind = o.f.startsWith('ημερήσιο') ? 'ημερήσιο' : o.f.startsWith('πριν-τη-διαγραφή') ? 'πριν από διαγραφή' : o.f.startsWith('katastixo-before') ? 'πριν από ενημέρωση' : o.f.startsWith('πριν-την-επαναφορά') ? 'πριν από επαναφορά' : 'χειροκίνητο';
@@ -407,7 +420,7 @@ async function restoreFromBackup() {
     const o = await dialog.showOpenDialog(win, { title: 'Αντίγραφο Αγρολογίου', defaultPath: cloudDir() || app.getPath('documents'), filters: [{ name: 'Αντίγραφο Αγρολογίου', extensions: ['sqlite'] }], properties: ['openFile'] });
     if (o.canceled || !o.filePaths[0]) return;
     file = o.filePaths[0];
-  } else file = path.join(dir, list[r.response].f);
+  } else file = list[r.response].file;
   const pick = { f: path.basename(file) };
   const nd = tryOpen(file);
   if (!nd) return dialog.showErrorBox('Αγρολόγιο', 'Το αντίγραφο δεν ανοίγει.');
@@ -415,7 +428,7 @@ async function restoreFromBackup() {
   const old = db; db = nd;
   try { createSchema(); persist(); } catch (err) { db = old; try { nd.close(); } catch {} return dialog.showErrorBox('Αγρολόγιο', 'Δεν έγινε η επαναφορά: ' + (err.code || err.message)); }
   try { old.close(); } catch {}
-  try { movePhotosOut(); for (const n of [CLOUD_PHOTOS, BACKUP_PHOTOS]) { const side = path.join(path.dirname(file), n); const sp = fs.existsSync(side) && tryOpen(side); if (sp) { mergePhotos(sp); sp.close(); } } } catch (e) { log('restore photos', e.code || e.message); }
+  try { movePhotosOut(); for (const n of [path.basename(file).replace(/\.sqlite$/i, '.photos'), CLOUD_PHOTOS, BACKUP_PHOTOS]) { const side = path.join(path.dirname(file), n); const sp = fs.existsSync(side) && tryOpen(side); if (sp) { mergePhotos(sp); sp.close(); } } } catch (e) { log('restore photos', e.code || e.message); }
   log('restored from', pick.f);
   for (const w of BrowserWindow.getAllWindows()) w.webContents.reload();
 }
@@ -543,7 +556,7 @@ function checkUpdatesNow() {
 
 Menu.setApplicationMenu(Menu.buildFromTemplate([
   { label: 'Αρχείο', submenu: [
-    { label: 'Επαναφορά από αντίγραφο…', click: () => restoreFromBackup() },
+    { label: 'Επαναφορά από αντίγραφο…', click: () => restoreFromBackup().catch(e => { log('restore', e.code || e.message); dialog.showErrorBox('Αγρολόγιο', 'Δεν έγινε η επαναφορά: ' + (e.code || e.message)); }) },
     { label: 'Άνοιγμα φακέλου δεδομένων', click: () => shell.showItemInFolder(dbPath) },
     { label: 'Άνοιγμα φακέλου αντιγράφων', click: () => shell.openPath(backupDir()) },
     { type: 'separator' }, { label: 'Έξοδος', role: 'quit' } ] },

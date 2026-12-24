@@ -368,3 +368,12 @@ test('finding the same version again keeps the downloaded update', () => {
   t.available('0.15.0');
   assert.deepStrictEqual(t.flow.state(), { status: 'downloading', version: '0.15.0', percent: 0, collapsed: false });
 });
+
+test('the installer hash from latest.yml goes to the window, to be checked before it runs', async () => {
+  const t = setup();
+  t.available();
+  t.updater.emit('update-downloaded', { version: '0.14.0', downloadedFile: INSTALLER, files: [{ url: 'Agrologio-Setup-0.14.0.exe', sha512: 'abc==' }] });
+  t.flow.holdClose();
+  await t.windows[0].show();
+  assert.strictEqual(t.windows[0].sent[0].sha512, 'abc==');
+});
