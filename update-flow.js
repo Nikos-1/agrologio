@@ -5,7 +5,7 @@ const ARGS = ['--updated', '/S'];
 const SHUTDOWN_ASKED_MS = 30000;
 
 function createUpdateFlow({ updater, openWindow, ui, log, now = Date.now }) {
-  let status = 'none', version = null, percent = 0, collapsed = false, installer = null;
+  let status = 'none', version = null, percent = 0, collapsed = false, installer = null, sha512 = null;
   let session = null;      // ένα κλείσιμο ή «Εγκατάσταση τώρα» σε εξέλιξη
   let leaving = false;     // η εφαρμογή κλείνει με δική μας εντολή: κανένα κλείσιμο δεν κρατιέται πια
   let sessionEnded = false, shutdownAskedAt = -Infinity, saveFailed = false;
@@ -37,7 +37,7 @@ function createUpdateFlow({ updater, openWindow, ui, log, now = Date.now }) {
     quit();
   }
 
-  const installMessage = (s) => ({ ...message(s, 'install'), installer, args: s.relaunch ? [...ARGS, '--force-run'] : [...ARGS] });
+  const installMessage = (s) => ({ ...message(s, 'install'), installer, ...(sha512 ? { sha512 } : {}), args: s.relaunch ? [...ARGS, '--force-run'] : [...ARGS] });
   function handOver(s) {
     if (!saved(s)) return;
     if (!tell(s, installMessage(s))) { tell(s, message(s, 'cancelled')); return silentInstall(s); }
@@ -83,7 +83,7 @@ function createUpdateFlow({ updater, openWindow, ui, log, now = Date.now }) {
   updater.on('update-available', (info) => {
     if (status === 'ready' && info.version === version) return;
     if (info.version !== version) collapsed = false;
-    status = 'downloading'; version = info.version; percent = 0; installer = null; changed();
+    status = 'downloading'; version = info.version; percent = 0; installer = null; sha512 = null; changed();
   });
   updater.on('download-progress', (p) => {
     if (status !== 'downloading') return;
@@ -93,7 +93,9 @@ function createUpdateFlow({ updater, openWindow, ui, log, now = Date.now }) {
     if (session && session.shown) tell(session, message(session, 'download'));
   });
   updater.on('update-downloaded', (info) => {
-    status = 'ready'; version = info.version; percent = 100; installer = info.downloadedFile; changed();
+    status = 'ready'; version = info.version; percent = 100; installer = info.downloadedFile;
+    // Το hash από το latest.yml: το παράθυρο το ξαναελέγχει ακριβώς πριν τρέξει τον εγκαταστάτη (με δικαιώματα διαχειριστή).
+    sha512 = (info.files || []).find((f) => /\.exe$/i.test(f.url || ''))?.sha512 || info.sha512 || null; changed();
     if (session && session.shown && !session.handedOver) handOver(session);
   });
   updater.on('error', () => {

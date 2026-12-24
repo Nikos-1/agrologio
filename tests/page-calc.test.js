@@ -1,0 +1,98 @@
+// Υπολογισμοί της σελίδας χωρίς browser: το script της σελίδας τρέχει σε vm με ψεύτικο DOM,
+// και οι συναρτήσεις υπολογισμού δοκιμάζονται με λίγα στοιχεία κάθε φορά.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'web', 'agrologio.html'), 'utf8');
+const src = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0];
+
+// Ό,τι ζητήσει η σελίδα από το DOM παίρνει ένα «τίποτα» που δεν σκάει.
+function stub() {
+  const f = function () {};
+  return new Proxy(f, {
+    get: (t, k) => {
+      if (k === Symbol.toPrimitive) return () => '';
+      if (k === Symbol.iterator) return function* () {};
+      if (k === 'then') return undefined;
+      if (k === 'length') return 0;
+      if (k === 'value' || k === 'textContent' || k === 'innerHTML') return '';
+      if (k === 'checked' || k === 'hidden') return false;
+      if (k === 'children') return [];
+      return S0;
+    },
+    apply: () => S0, construct: () => S0, set: () => true, has: () => true, defineProperty: () => true,
+  });
+}
+const S0 = stub();
+
+function load(today = '2026-12-24') {
+  const RD = Date, fixed = new RD(today + 'T10:00:00').getTime();
+  class D extends RD { constructor(...a) { if (!a.length) super(fixed); else super(...a); } static now() { return fixed; } }
+  const base = { console, setTimeout: () => 0, clearTimeout: () => 0, setInterval: () => 0, queueMicrotask: () => 0, Intl, Date: D, Math, JSON, Map, Set, Promise, Proxy, Symbol, Object, Array, String, Number,
+    isFinite, parseFloat, parseInt, encodeURIComponent, document: S0, localStorage: { getItem: () => null, setItem: () => {} }, navigator: S0, location: S0, history: S0,
+    matchMedia: () => ({ matches: false, addEventListener() {} }), MouseEvent: function () {}, Event: function () {}, Blob: function () {}, URL: S0, fetch: () => Promise.reject(new Error('offline')),
+    requestAnimationFrame: () => 0, getComputedStyle: () => S0, HTMLElement: function () {}, HTMLInputElement: { prototype: {} }, addEventListener: () => {} };
+  const missing = {};
+  for (let i = 0; i < 60; i++) {
+    const c = { ...base, ...missing }; c.window = c; c.self = c; c.globalThis = c; vm.createContext(c);
+    try { vm.runInContext(src, c, { filename: 'agrologio.html' }); return (code) => vm.runInContext(code, c); }
+    catch (e) { const m = /^(\w+) is not defined/.exec(e.message); if (!m) throw e; missing[m[1]] = S0; }
+  }
+  throw new Error('page script did not load');
+}
+
+const setData = (run, fields, entries) => run(`S.settings={...DEFAULT_SETTINGS,subsidy:{olive:0,vine:0}};
+  S.fields=new Map(Object.entries(${JSON.stringify(fields)}));S.entries=new Map(Object.entries(${JSON.stringify(entries)}));S.extra=new Map();memo.clear();`);
+const olive = (name) => ({ name, crop: 'olive', stremmata: 10, createdAt: 1 });
+
+test('waiting kilos for a milling count only the harvest year being milled', () => {
+  const run = load();
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    old: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-20', task: 'Συγκομιδή', kgFruit: 2000, lines: [] },
+    a: { kind: 'work', fieldId: 'A', season: 2026, date: '2026-11-20', task: 'Συγκομιδή', kgFruit: 1000, lines: [] },
+    b: { kind: 'work', fieldId: 'B', season: 2026, date: '2026-11-20', task: 'Συγκομιδή', kgFruit: 1000, lines: [] },
+  });
+  assert.strictEqual(run(`waitingKg('A','2026-11-22')`), 1000);
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(jointShares(['A','B'],'2026-11-22').map(x=>x.share))`)), [0.5, 0.5]);
+});
+
+test('an income after the harvest does not start the next year', () => {
+  const run = load();
+  setData(run, { A: olive('A') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2026, date: '2026-12-10', task: 'Συγκομιδή', kgFruit: 500, harvestDone: true, lines: [] },
+    i: { kind: 'income', fieldId: 'A', season: 2027, date: '2026-12-15', incomeKind: 'subsidy', amount: 300 },
+  });
+  assert.strictEqual(run(`gapAt('A','2026-12-20')?.y`), 2026);
+  assert.strictEqual(run(`startInfo('A').state`), 'ready');
+});
+
+test('a farm-wide oil sale sees the same stock as the Overview (its year first, then older years)', () => {
+  const run = load();
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    mA: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-01', task: 'Άλεση', kgOil: 200, storedKg: 200, lines: [] },
+    mB: { kind: 'work', fieldId: 'B', season: 2026, date: '2026-12-01', task: 'Άλεση', kgOil: 200, storedKg: 200, lines: [] },
+    sB: { kind: 'income', fieldId: 'B', season: 2026, date: '2026-12-05', incomeKind: 'oil', qty: 150, amount: 750 },
+  });
+  const left = JSON.parse(run(`JSON.stringify(oilLeftSeason(2026))`));
+  assert.strictEqual(left.left, 250);
+  assert.strictEqual(left.older, 200);
+  run(`S.entries.set('f',{kind:'income',fieldId:FARM,season:2026,date:'2026-12-20',incomeKind:'oil',qty:100,amount:500});memo.clear()`);
+  const stock = run(`stats().reduce((a,s)=>a+Math.max(0,s.oilStock||0),0)`);
+  assert.strictEqual(Math.round(stock), 150);
+  assert.strictEqual(JSON.parse(run(`JSON.stringify(oilLeftSeason(2026))`)).left, 150);
+});
+
+test('the log counts farm-wide sales only of the years in the filter', () => {
+  const run = load();
+  setData(run, { A: olive('A') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2026, date: '2026-11-20', task: 'Συγκομιδή', kgFruit: 500, harvestDone: true, lines: [] },
+    f1: { kind: 'income', fieldId: '__farm', season: 2024, date: '2024-12-01', incomeKind: 'oil', qty: 100, amount: 500 },
+    f2: { kind: 'income', fieldId: '__farm', season: 2026, date: '2026-12-01', incomeKind: 'oil', qty: 100, amount: 600 },
+  });
+  const sum = (season) => run(`logItems({field:'',season:'${season}',kind:'',task:'',cat:'',q:'',worker:''}).filter(x=>x.e.kind==='income').reduce((a,x)=>a+x.i*x.pf,0)`);
+  assert.strictEqual(sum('closed'), 600);
+  assert.strictEqual(sum('2024'), 500);
+});

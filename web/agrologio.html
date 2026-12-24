@@ -132,11 +132,13 @@ svg.cmp{width:100%;height:auto;display:block;margin:6px 0}svg.cmp .cbase{stroke:
   table.rep tr{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px;padding:8px 12px}
   table.rep td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0!important;padding:3px 0!important;text-align:right}
   table.rep td::before{content:attr(data-label);color:var(--muted);text-align:left;font-weight:500}
-  table.rep td:first-child{font-weight:700;font-size:1.02rem}table.rep td:first-child::before{content:none}}
+  table.rep td:first-child{font-weight:700;font-size:1.02rem}table.rep td:first-child::before{content:none}
+  table.rep td{flex-wrap:wrap;white-space:normal}.card .seg{flex-wrap:wrap;max-width:100%}}
 /* Phone: all tabs visible (two rows), nothing hidden off to the side. */
 @media (max-width:760px){nav.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav.tabs button{flex-direction:column;gap:3px;padding:7px 4px;font-size:.8rem;text-align:center}nav.tabs button span{line-height:1.15}}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+td .note,th .note{white-space:normal}
 th{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--sunk)}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 tr.total td{font-weight:700;background:var(--sunk)}
@@ -213,7 +215,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .kcard p{margin:6px 0 0}.kcard .kcmp{margin-top:10px}.ktot{margin-top:-6px}
 /* 0.13.1: the three boxes start on the same line in every card of a row */
 .kgrid{row-gap:12px}.kcard{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:0;align-content:start}
-.kcard .khead{align-self:start}.kcard .kpis{align-self:start}.kcard .kfoot>p:first-child{margin-top:10px}.kcard .kfoot:empty{display:none}
+.kcard .khead{align-self:start}.kcard .kpis{align-self:start}.kcard .kfoot>p:first-child{margin-top:10px}.kcard .kfoot:empty{display:none}.dmore summary{cursor:pointer;padding:6px 0}.kfarm{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin:10px 0 6px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--good) 10%,transparent)}
 .home-side{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
 .ftab .fname{font-weight:700;text-align:left;padding:0}.ftab tr[hidden]{display:none!important}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:nowrap}.seg button{border:0;border-radius:0;box-shadow:none;background:none;padding:6px 12px;min-height:0;color:var(--muted)}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
@@ -229,7 +231,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .logbar{display:flex;flex-direction:column;gap:8px}.logmore summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:2px 0}.logmore[open] summary{margin-bottom:8px}.logmore .check{margin-top:6px}
 #logChips{gap:8px}#logChips .row{gap:6px;align-items:center}.qchip,.fchip{border-radius:999px;padding:4px 12px;min-height:0;font-size:.86rem}.fchip{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:transparent;color:var(--accent);font-weight:600;box-shadow:none}
 .logsum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.sumbtn{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--surface);box-shadow:none;padding:9px 14px;min-height:0;font:inherit;color:inherit;cursor:pointer;flex:1 1 auto;border-radius:var(--r)}.sumbtn:hover{border-color:var(--accent)}
+.sumbtn{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--surface);box-shadow:none;padding:9px 14px;min-height:0;font:inherit;color:inherit;cursor:pointer;flex:1 1 auto;min-width:0;max-width:100%;border-radius:var(--r)}.sumbtn:hover{border-color:var(--accent)}
 .catbreak{display:flex;flex-direction:column;gap:6px}.catbreak h3{margin:0 0 4px}.cb{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto 44px;gap:10px;align-items:center}.cbt{height:10px;background:var(--sunk);border-radius:4px;overflow:hidden}.cbf{display:block;height:100%;background:var(--bad);opacity:.75}
 .mhead{position:sticky;top:var(--hdr,120px);z-index:2;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:7px 14px;background:var(--sunk);border-bottom:1px solid var(--line);font-size:.92rem}
 .lrow .date small{display:block;color:var(--muted);font-size:.8em;font-weight:400}
@@ -252,7 +254,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .callegend{gap:6px;margin-top:8px}.callegend .pill{display:inline-block}
 @media (max-width:640px){.cday{min-height:54px;padding:3px}.cday .pill{font-size:0;padding:0;height:6px;border-radius:3px;border-left-width:0;background:var(--c)}.cday .pill.ghost{background:none;border:1px dashed var(--c);height:6px}.calnav h2{min-width:0;flex:1}.calnav .check{margin-left:0}}
 @media (max-width:640px){#logChips>.row:first-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#logChips .qchip,#logChips .seg{flex:0 0 auto}.logfil{gap:8px}.logfil .f{flex:1 1 40%!important;min-width:0}.logbar{padding:12px}}
-@media (max-width:760px){nav.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-block:4px}nav.tabs button{padding:5px 1px;font-size:.68rem;gap:2px}nav.tabs button span{display:none}nav.tabs button::after{content:attr(data-short);line-height:1.15}}
+@media (max-width:760px){nav.tabs{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding-block:4px}nav.tabs button{padding:5px 1px;font-size:.68rem;gap:2px}nav.tabs button span{display:none}nav.tabs button::after{content:attr(data-short);line-height:1.15}}
 /* Finger-sized buttons on phones */
 @media (max-width:760px){[data-act=hcrop],[data-act=lview],#kindWork,#kindIncome,#eDateBtn,.qchip{min-height:40px}}
 .ksub{margin:2px 0 8px}
@@ -320,7 +322,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
           <div class="fields">
             <label class="f">Εργασία<select id="eTask"></select></label>
             <label class="f" id="eTaskOtherWrap" hidden>Περιγραφή εργασίας<input id="eTaskOther" placeholder="π.χ. Μπόλιασμα"></label>
-            <label class="f" id="eInvWrap">Αρ. παραστατικού (προαιρετικό)<input id="eInvoice" placeholder="Τιμολόγιο ή απόδειξη αγοράς"></label>
+            <label class="f" id="eInvWrap">Αρ. παραστατικού ή ΜΑΡΚ (προαιρετικό)<input id="eInvoice" placeholder="Τιμολόγιο, απόδειξη ή παραστατικό διακίνησης"></label>
           </div>
           <div id="damagePart" class="stack" style="gap:8px" hidden>
             <span class="label">Ζημιά για τον ΕΛΓΑ</span>
@@ -395,7 +397,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
           </div>
           <div class="fields" id="iSaleWrap">
             <label class="f">Αγοραστής<input id="iBuyer" list="buyerNames" placeholder="π.χ. Ελαιουργείο Παπαδόπουλου"></label>
-            <label class="f">Αρ. παραστατικού<input id="iInvoice" placeholder="Τιμολόγιο αγοράς ή ΔΠΠ"></label>
+            <label class="f">Αρ. παραστατικού ή ΜΑΡΚ<input id="iInvoice" placeholder="Τιμολόγιο αγοράς ή ΔΠΠ"></label>
             <datalist id="buyerNames"></datalist>
           </div>
           <div class="fields" id="iSubWrap" hidden>
@@ -499,12 +501,14 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
       </div>
       <div class="setgroup">
         <h3 class="label">Πωλήσεις και πετρέλαιο</h3>
-        <label class="setrow" for="sVatPct"><span><b>Επιστροφή ΦΠΑ αγροτών</b><small>Ειδικό καθεστώς: ποσοστό πάνω στις πωλήσεις με τιμολόγιο. Για το 2025 είναι 6 %.</small></span><span class="unit"><input id="sVatPct" type="number" min="0" max="30" step="any" inputmode="decimal"><i>%</i></span></label>
-        <label class="setrow" for="sDieselLimit"><span><b>Όριο πετρελαίου myDIESEL <span id="sDieselYear"></span></b><small>Λίτρα με μειωμένο φόρο για τη χρονιά, όπως τα δείχνει το myDIESEL. Άφησέ το κενό αν δεν έχεις.</small></span><span class="unit"><input id="sDieselLimit" type="number" min="0" step="any" inputmode="numeric"><i>λίτρα</i></span></label>
+        <label class="setrow" for="sVatPct"><span><b>Επιστροφή ΦΠΑ αγροτών</b><small>Ειδικό καθεστώς: ποσοστό πάνω στις πωλήσεις με τιμολόγιο. Το ορίζει η ΑΑΔΕ κάθε χρόνο (για τις πωλήσεις του 2025 ήταν 6 %).</small></span><span class="unit"><input id="sVatPct" type="number" min="0" max="30" step="any" inputmode="decimal"><i>%</i></span></label>
+        <label class="setrow" for="sEaeEnd"><span><b>Ενιαία Αίτηση (ΕΑΕ / ΟΣΔΕ): λήξη</b><small>Για υπενθύμιση στην Επισκόπηση, 30 ημέρες πριν. Άλλαξέ την όταν ανακοινωθεί η νέα.</small></span><span class="unit"><input id="sEaeEnd" type="date"></span></label>
+        <label class="setrow" for="sEaeWd"><span><b>ΕΑΕ: αλλαγές ή απόσυρση έως</b><small>Προαιρετικά.</small></span><span class="unit"><input id="sEaeWd" type="date"></span></label>
+        <label class="setrow" for="sDieselLimit"><span><b>Όριο πετρελαίου myDIESEL <span id="sDieselYear"></span></b><small>Λίτρα με μειωμένο φόρο για τη χρονιά, όπως τα δείχνει το myDIESEL. Για το 2026 γράψε το υπόλοιπο που έδειχνε την 1/11 (το πρόγραμμα μετρά από τότε). Η υπέρβαση πέρσι αφαιρείται μόνη της. Άφησέ το κενό αν δεν έχεις.</small></span><span class="unit"><input id="sDieselLimit" type="number" min="0" step="any" inputmode="numeric"><i>λίτρα</i></span></label>
       </div>
       <div class="setgroup">
         <h3 class="label">Εμφάνιση</h3>
-        <label class="setrow themerow" for="sTheme"><span><b>Εμφάνιση εφαρμογής</b><small>Ισχύει αμέσως. Το «Σύμφωνα με το σύστημα» αλλάζει μόνο του όταν αλλάζει το θέμα των Windows.</small></span><span class="unit"><select id="sTheme"><option value="light">Light (ανοιχτά)</option><option value="dark">Dark (σκούρα)</option><option value="auto">Σύμφωνα με το σύστημα</option></select></span></label>
+        <label class="setrow themerow" for="sTheme"><span><b>Εμφάνιση εφαρμογής</b><small>Ισχύει αμέσως. Το «Σύμφωνα με το σύστημα» αλλάζει μόνο του όταν αλλάζει το θέμα των Windows.</small></span><span class="unit"><select id="sTheme"><option value="light">Ανοιχτά</option><option value="dark">Σκούρα</option><option value="auto">Σύμφωνα με το σύστημα</option></select></span></label>
         <label class="setrow" for="sSize"><span><b>Μέγεθος γραμμάτων</b><small>Ισχύει αμέσως, μόνο σε αυτή τη συσκευή.</small></span><span class="unit"><select id="sSize"><option value="">Κανονικά</option><option value="l">Μεγάλα</option><option value="xl">Πολύ μεγάλα</option></select></span></label>
       </div>
       </div><div class="setcol">
@@ -554,7 +558,7 @@ const ACTS={photoView:(b,a)=>openPhotos(a),seasonStart:(b,a)=>openSeasonStart(a)
   vDel:async(b,a)=>{const m=vehList().find(x=>x.id===a);if(!m)return;const n=m.hist.filter(e=>!e.old).length;
     if(!confirm(n||m.hours?`Το «${m.name}» έχει ${plural(n,'καταγραφή','καταγραφές')}${m.hours?` και ${nf.format(m.hours)} ώρες στις εργασίες`:''}. Τα έξοδα μένουν στα συνολικά, αλλά χωρίς όνομα οχήματος. Να διαγραφεί;`:`Να διαγραφεί το «${m.name}»;`))return;
     const e=S.extra.get(a);try{await db.doc('entries/'+a).delete();toast(`Το «${m.name}» διαγράφηκε`,e?restoreEntry(a,e):null)}catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code))}},
-  vRec:(b,a)=>vehRecOpen(a,null,'service'),vFuel:(b,a)=>vehRecOpen(a,null,'fuel'),vrEdit:(b,a)=>{const e=S.entries.get(a);if(e?.veh)vehRecOpen(e.veh.id,a);else if(e)editEntry(a)},vrCancel:()=>{$('#vrForm').hidden=true},
+  vRec:(b,a)=>vehRecOpen(a,null,'service'),remVeh:(b,a)=>{const [id,rec]=a.split('|');go('veh');vehRecOpen(id,null,rec)},vFuel:(b,a)=>vehRecOpen(a,null,'fuel'),vrEdit:(b,a)=>{const e=S.entries.get(a);if(e?.veh)vehRecOpen(e.veh.id,a);else if(e)editEntry(a)},vrCancel:()=>{$('#vrForm').hidden=true},
   vrDel:async(b,a)=>{const e=S.entries.get(a)||S.extra.get(a);if(!e||!confirm('Να διαγραφεί αυτή η καταγραφή;'))return;try{await db.doc('entries/'+a).delete();toast('Η καταγραφή διαγράφηκε',restoreEntry(a,e))}catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code))}},
   wpNew:()=>{const ws=workerList();openPay(Math.max(0,ws.findIndex(w=>w.owed>0.004)))},wpCancel:()=>{$('#wpForm').hidden=true},
   wpAll:(b,a)=>openPay(+a),
@@ -567,13 +571,13 @@ const ACTS={photoView:(b,a)=>openPhotos(a),seasonStart:(b,a)=>openSeasonStart(a)
   mcSvc:async(b,a)=>{const m=machineList().find(x=>x.id===a);if(!m)return;
     try{const ref=await db.collection('entries').add({kind:'service',fieldId:'__mach',machineId:a,date:today(),hours:m.hours,createdAt:Date.now(),updatedAt:Date.now()});toast(`Σημειώθηκε σέρβις στο «${m.name}»`,ref?.id?()=>db.doc('entries/'+ref.id).delete():null)}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}},
   paid:async(b,a)=>{const olds=a.split(',').map(id=>[id,S.entries.get(id)]).filter(x=>x[1]);if(!olds.length)return;
-    try{await writeMany(olds.map(([id,e])=>({c:'entries',id,data:{...e,unpaid:false,paidDate:today(),updatedAt:Date.now()}})));toast('Σημειώθηκε ότι πληρώθηκε',()=>writeMany(olds.map(([id,e])=>({c:'entries',id,data:e}))))}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}},
+    try{await writeMany(olds.map(([id,e])=>({c:'entries',id,data:{...e,unpaid:false,paidDate:today(),updatedAt:Date.now()}})));toast('Σημειώθηκε ότι πληρώθηκε',()=>writeMany(olds.map(([id,e])=>({c:'entries',id,data:{...e,updatedAt:Date.now()}}))))}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}},
   cloudOn:async b=>{const r=await window.katastixoNative?.cloudSet?.(b.checked);renderCloud(r)},cloudPick:async()=>{const r=await window.katastixoNative?.cloudPick?.();renderCloud(r)},photoDel:(b,a)=>{ePhotos.splice(+a,1);renderPhotos()},
   stockNew:()=>{$('#stockForm').hidden=false;$('#stName').focus()},stockCancel:()=>{$('#stockForm').hidden=true},
   stockDel:async(b,a)=>{if(!confirm('Να διαγραφεί αυτή η αγορά από την αποθήκη;'))return;const e=S.extra.get(a);try{await db.doc('entries/'+a).delete();toast('Η αγορά διαγράφηκε',e?restoreEntry(a,e):null)}catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code))}},
   remNew:()=>{$('#remForm').hidden=false;$('#remText').focus()},remCancel:()=>{$('#remForm').hidden=true},
-  remDone:async(b,a)=>{const e=S.extra.get(a);if(!e)return;try{await db.doc('entries/'+a).set({...e,done:true,updatedAt:Date.now()});toast('Σημειώθηκε ότι έγινε',()=>db.doc('entries/'+a).set(e))}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}},
-  acctXlsx:()=>exportAcct(),mapZoom:(b,a)=>mapZoom(a),goTab:(b,a)=>go(a),sprayPdf:()=>exportSprayPdf(),sprayXlsx:()=>exportSprayXlsx(),guideOff:()=>{try{localStorage.setItem('agrologio-guide-off','1')}catch{}renderHome()},addField:()=>{go('fields');openFieldForm()},hideCard:b=>{b.closest('.card').hidden=true},newEntry:(b,a)=>newEntry(a||undefined),logFor:(b,a)=>logFor(a),openFieldForm:(b,a)=>openFieldForm(a||undefined),editEntry:(b,a)=>editEntry(a),sellOil:(b,a)=>{newEntry(a||undefined);setKind('income');$('#iKind').value='oil';syncIncome();$('#iQty').focus()}};
+  remDone:async(b,a)=>{const e=S.extra.get(a);if(!e)return;try{await db.doc('entries/'+a).set({...e,done:true,updatedAt:Date.now()});toast('Σημειώθηκε ότι έγινε',()=>db.doc('entries/'+a).set({...e,updatedAt:Date.now()}))}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}},
+  acctXlsx:()=>exportAcct(),mapZoom:(b,a)=>mapZoom(a),goTab:(b,a)=>go(a),sprayPdf:()=>exportSprayPdf(),sprayXlsx:()=>exportSprayXlsx(),sprayCsv:()=>exportSprayCsv(),guideOff:()=>{try{localStorage.setItem('agrologio-guide-off','1')}catch{}renderHome()},addField:()=>{go('fields');openFieldForm()},hideCard:b=>{b.closest('.card').hidden=true},newEntry:(b,a)=>newEntry(a||undefined),logFor:(b,a)=>logFor(a),openFieldForm:(b,a)=>openFieldForm(a||undefined),editEntry:(b,a)=>editEntry(a),sellOil:(b,a)=>{newEntry(a||undefined);setKind('income');$('#iKind').value='oil';syncIncome();$('#iQty').focus()}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b&&ACTS[b.dataset.act])ACTS[b.dataset.act](b,b.dataset.arg)});
 document.addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('svg [data-act]')){ev.preventDefault();ev.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
 // Esc closes the open box (line editor, field form, import or delete boxes).
@@ -592,7 +596,7 @@ const KIND_WORDS={tree:['δέντρ','δενδρ','αμυγδαλ','κερασ',
   field:['σιτ','κριθ','βρωμ','καλαμπ','τριφυλλ','μηδικ','βαμβακ','πατατ','ντοματ','λαχαν','κηπ','βικ','ρεβιθ','φακ','φασολ','κρεμμυδ','καρπουζ','πεπον','αγγουρ','κολοκυθ','ηλιαν','λιβαδ','βοσκ','σανο','ζωοτροφ','σπαραγγ','φραουλ']};
 const guessKind=nm=>{const w=normWord(nm);for(const k of ['field','vine','tree'])if(KIND_WORDS[k].some(x=>w.includes(normWord(x))))return k;return ''};
 const KIND_LABELS={tree:{plants:'δέντρα',plant1:'δέντρο'},vine:{plants:'κλήματα',plant1:'κλήμα'},field:{plants:'φυτά',plant1:'φυτό',noPlants:true}};
-const CROPS=new Proxy(CROPS_BASE,{get:(t,k)=>t[k]??(isCustomCrop(k)?{name:S.settings?.crops?.[k]?.name||'Άλλη καλλιέργεια',plants:'φυτά',plant1:'φυτό',...KIND_LABELS[S.settings?.crops?.[k]?.kind],kind:S.settings?.crops?.[k]?.kind||'',custom:true}:undefined)});
+const CROPS=new Proxy(CROPS_BASE,{get:(t,k)=>t[k]??(isCustomCrop(k)?{name:String(S.settings?.crops?.[k]?.name||'Άλλη καλλιέργεια').replace(/[<>&"'`]/g,'').slice(0,60)||'Άλλη καλλιέργεια',plants:'φυτά',plant1:'φυτό',...KIND_LABELS[S.settings?.crops?.[k]?.kind],kind:S.settings?.crops?.[k]?.kind||'',custom:true}:undefined)});
 const cropCls=c=>c==='olive'||c==='vine'||c==='none'?c:'other';
 const cropColor=c=>`var(--${c==='olive'||c==='vine'?c:c==='none'?'muted':'other'})`;
 const customCrops=()=>{const def=S.settings?.crops||{},o=Object.entries(def).filter(([k,v])=>isCustomCrop(k)&&v?.name);
@@ -726,7 +730,7 @@ let tombWrite=Promise.resolve();
 function noteTombs(list,clear){if(!db||(!list.length&&!clear?.length))return;const t=Date.now(),d={fields:{...S.deleted.fields},entries:{...S.deleted.entries}};
   for(const [c,id,tt] of list)if(d[c])d[c][id]=Math.max(num(d[c][id]),tt||t);for(const [c,id] of clear||[])if(d[c])delete d[c][id];
   for(const c of ['fields','entries'])for(const [id,x] of Object.entries(d[c]))if(t-x>TOMB_KEEP)delete d[c][id];
-  S.deleted=d;tombWrite=tombWrite.then(()=>db.doc('settings/deleted').set({...d,updatedAt:t})).catch(()=>{})}
+  S.deleted=d;tombWrite=tombWrite.then(()=>db.doc('settings/deleted').set({...d,updatedAt:t})).catch(e=>toast('Δεν γράφτηκε το σημάδι διαγραφής ('+(e?.message||e?.code||e)+'). Αν συγχρονίσεις με το κινητό, ό,τι σβήστηκε μπορεί να ξαναέρθει.'))}
 // The time a record last changed (older records have only createdAt, or nothing).
 const stampOf=x=>num(x?.updatedAt)||num(x?.createdAt)||0;
 // Bring a copy from the other device: new records come in, a record changed on both keeps the later change,
@@ -736,7 +740,7 @@ function syncPlan(fields,entries,tomb){const ops=[],n={add:0,upd:0,keep:0,del:0,
   const one=(c,id,d)=>{seen.add(c+'/'+id);const loc=c==='entries'?S.entries.get(id)||S.extra.get(id):S[c].get(id),lt=num(S.deleted[c]?.[id]);
     if(!loc){if(lt&&lt>=stampOf(d)){n.keep++;return}ops.push({c,id,data:d});n.add++;return}
     if(JSON.stringify(loc)===JSON.stringify(d)){n.same++;return}
-    if(stampOf(loc)>stampOf(d)){n.keep++;return}
+    if(stampOf(loc)>=stampOf(d)){n.keep++;return}
     ops.push({c,id,data:d});n.upd++};
   for(const [id,d] of fields)one('fields',id,d);for(const [id,d] of entries)one('entries',id,d);
   const tombs=[];
@@ -747,7 +751,7 @@ function wrapDb(raw){const doc=raw.doc.bind(raw);
   raw.doc=p=>{const r=doc(p);const [c,id]=p.split('/');if(c!=='fields'&&c!=='entries')return r;
     const del=r.delete.bind(r),set=r.set.bind(r);
     // An entry takes its photos with it.
-    r.delete=async()=>{const ph=c==='entries'?(S.entries.get(id)||S.extra.get(id))?.photos:null;await del();noteTombs([[c,id]]);for(const pid of ph||[])doc('photos/'+pid).delete().catch(()=>{})};
+    r.delete=async()=>{const ph=c==='entries'?(S.entries.get(id)||S.extra.get(id))?.photos:null;await del();noteTombs([[c,id]]);if(ph?.length)setTimeout(()=>{if(S.entries.has(id)||S.extra.has(id))return;for(const pid of ph)doc('photos/'+pid).delete().catch(()=>{})},12000)};
     r.set=async d=>{await set(d);if(S.deleted[c]?.[id])noteTombs([],[[c,id]])};return r};
   return raw}
 let tab='home';
@@ -756,7 +760,7 @@ let tab='home';
 function toast(msg,undo){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);
   if(undo){const b=document.createElement('button');b.type='button';b.className='undo';b.textContent='Αναίρεση';b.onclick=async()=>{t.hidden=true;try{await undo();toast('Έγινε αναίρεση')}catch(err){toast('Δεν έγινε αναίρεση: '+(err.message||err.code))}};t.append(' ',b)}
   toast.t=setTimeout(()=>t.hidden=true,undo?8000:Math.min(9000,3500+msg.length*40))}
-const restoreEntry=(id,e)=>()=>db.doc('entries/'+id).set(e);
+const restoreEntry=(id,e)=>()=>db.doc('entries/'+id).set({...e,updatedAt:Date.now()});
 // What a work entry shows on the right: its cost, or for Άλεση / a harvest without costs the kilos (never «−0 €»).
 const kgf=(v,est)=>(est?'≈ ':'')+nf.format(v);
 const plural=(n,one,many)=>`${nf.format(n)} ${n===1?one:many}`;
@@ -820,7 +824,7 @@ function seasonAtDate(fid,d){const k='sad|'+fid+'|'+d;if(memo.has(k))return memo
    a date still belongs to the year that was harvested: shared costs of those days stay there (Nick, 20/12/2026). */
 function gapAt(fid,d){const k='gap|'+fid+'|'+d;if(memo.has(k))return memo.get(k);let r=null;
   const H=fieldEntries(fid).filter(e=>e.kind==='work'&&e.harvestDone&&e.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  if(H){const st=fieldEntries(fid).filter(e=>num(e.season)>H.season&&isDate(e.date)).map(e=>e.date).sort()[0];if(!st||st>d)r={y:H.season,hd:H.date,start:st||null}}
+  if(H){const st=fieldEntries(fid).filter(e=>num(e.season)>H.season&&isDate(e.date)&&(e.kind==='work'||e.start)).map(e=>e.date).sort()[0];if(!st||st>d)r={y:H.season,hd:H.date,start:st||null}}
   memo.set(k,r);return r}
 // A new work entry after the harvest starts the next year itself.
 const workSeason=(fid,d)=>{const gp=gapAt(fid,d);return gp?gp.y+1:seasonAtDate(fid,d)};
@@ -1023,11 +1027,17 @@ async function closeOldSeason(fid,y){const f=S.fields.get(fid);if(!f)return;cons
 // One card per crop, for its oldest running harvest year: a year runs on until every field of the crop has finished its harvest,
 // so «2025–26» stays the year in progress while some olive groves are still being picked. Fields that finished early and
 // already started the next year are shown inside that card (g.next), not as a second year «σε εξέλιξη».
-function homeGroups(fs,st){const g=new Map();
-  for(const f of fs){if(f.crop==='none'||rentNow(f))continue;let se=openSeason(f.id),ready=false;
+function homeGroups(fs,st){const g=new Map(),pre=[];
+  for(const f of fs){if(f.crop==='none'||rentNow(f))continue;let se=openSeason(f.id),ready=false,y=se;
     // Harvest finished but the next year not started yet (or starting on a later day): the field still counts in the harvested year.
     {const si=startInfo(f.id);if(si?.state==='ready'&&si.after){se=si.y-1;ready=true}
       else if(si?.state==='started'&&si.from>today()&&!fieldEntries(f.id).some(e=>e.season===se&&!e.start&&e.date<=today())){se=si.y-1;ready=true}}
+    pre.push({f,se,ready,y})}
+  // A field that finished an OLDER harvest and has nothing since does not hold the card back in that old year:
+  // it counts in the year the other fields of the crop are running.
+  const low=new Map();for(const p of pre)if(!p.ready)low.set(p.f.crop,Math.min(low.get(p.f.crop)??Infinity,p.se));
+  for(const p of pre)if(p.ready&&p.se<(low.get(p.f.crop)??-Infinity)){p.se=p.y;p.ready=false}
+  for(const {f,se,ready} of pre){
     const k=f.crop+'|'+se;let o=g.get(k);if(!o)g.set(k,o={crop:f.crop,season:se,ids:new Set(),ready:new Set()});o.ids.add(f.id);if(ready)o.ready.add(f.id)}
   const td=today(),ly=lastYear(td),sum=(a,k)=>a.reduce((x,s)=>x+(s[k]||0),0),nm=ids=>[...ids].map(id=>S.fields.get(id)?.name).filter(Boolean).sort((a,b)=>a.localeCompare(b,'el',{numeric:true}));
   const crops=[...new Set([...g.values()].map(o=>o.crop))].sort((a,b)=>cropKeys().indexOf(a)-cropKeys().indexOf(b));
@@ -1077,7 +1087,8 @@ function kpiHtml(g){const base={crop:g.crop,season:g.multi?g.season:'open'},d=g.
     <button type="button" class="kpi out" data-act="logView" data-arg="${lv({...base,kind:'cost'})}"><span class="label">Έξοδα</span><span class="big">${money(g.cost)}</span><span class="note">πάτα για ανάλυση</span></button>
     <button type="button" class="kpi in" data-act="logView" data-arg="${lv({...base,kind:'income'})}"><span class="label">Έσοδα</span><span class="big">${money(g.income)}</span><span class="note">${g.sub?`και ${money(g.sub)} εκτίμηση επιδότησης`:'πωλήσεις και λοιπά'}</span></button>
     <button type="button" class="kpi" data-act="logView" data-arg="${lv(base)}"><span class="label">Καθαρό μέχρι σήμερα</span><span class="big ${signCls(g.net)}">${money(g.net)}</span><span class="note">${g.sub?'μαζί με την εκτίμηση επιδότησης':'έσοδα μείον έξοδα'}</span></button>
-  </div><div class="kfoot">${g.next.map(n=>`<button type="button" class="knext" data-act="logView" data-arg="${lv({crop:g.crop,season:n.season})}"><span><b>Νέα χρονιά ${seasonName(n.season)}</b> ξεκίνησε ήδη σε ${plural(n.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(n.names.join(', '))}</span><span class="num neg">${n.cost>0.004?'−'+money(n.cost):''}</span></button>`).join('')}${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div></div>`}
+  </div><div class="kfoot">${(()=>{const fsl=[...S.entries.values()].filter(e=>farmInc(e)&&e.season===g.season&&INC[e.incomeKind]?.crop===g.crop),inc=fsl.reduce((a,e)=>a+num(e.amount),0);
+    return inc>0.004?`<p class="kfarm"><span>Πωλήσεις για όλο το κτήμα (${plural(fsl.length,'πώληση','πωλήσεις')}): <b class="pos">+${money(inc)}</b></span><span>Καθαρό μαζί τους: <b class="${signCls(g.net+inc)}">${money(g.net+inc)}</b></span></p>`:''})()}${g.next.map(n=>`<button type="button" class="knext" data-act="logView" data-arg="${lv({crop:g.crop,season:n.season})}"><span><b>Νέα χρονιά ${seasonName(n.season)}</b> ξεκίνησε ήδη σε ${plural(n.names.length,'αγροτεμάχιο','αγροτεμάχια')}: ${esc(n.names.join(', '))}</span><span class="num neg">${n.cost>0.004?'−'+money(n.cost):''}</span></button>`).join('')}${cmp}${g.prev?`<p class="note">Χρονιά ${seasonName(g.season-1,g.crop)}: καθαρό <b class="${signCls(g.prev.net)}">${money(g.prev.net)}</b>${g.prev.closed?'':' (δεν έκλεισε ακόμα)'}</p>`:''}</div></div>`}
 let homeCrop='',homeQv='';
 function fieldTableHtml(fs,st){const crops=[...new Set(fs.map(f=>f.crop))];
   const rows=fs.map(f=>{const se=openSeason(f.id),s=st.find(x=>x.fieldId===f.id&&x.season===se),p=st.find(x=>x.fieldId===f.id&&x.season===se-1),has=s&&(s.cost||s.income);
@@ -1114,8 +1125,10 @@ function oilHtml(st){const os=st.filter(x=>x.stored);if(!os.length)return '';con
     ${tot>0?`<div class="oilys">${top.map(([y,o])=>`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Χρονιά ${seasonName(y,'olive')} <span class="note">${o.n.map(esc).join(', ')}</span></span><b class="num">${nf.format(r1(o.kg))} κ.</b></div>`).join('')}${old.length?`<div class="row" style="justify-content:space-between"><span>Παλαιότερες χρονιές</span><b class="num">${nf.format(r1(oldKg))} κ.</b></div>`:''}</div>
     ${left.length>2?`<details class="oilall"><summary class="note">Ανά αγροτεμάχιο (${left.length})</summary>${left.map(x=>`<div class="row note" style="justify-content:space-between"><span>${esc(S.fields.get(x.fieldId).name)} · ${seasonName(x.season,'olive')}</span><span class="num">${nf.format(x.oilStock)} κ.</span></div>`).join('')}</details>`:''}
     <div><button type="button" data-act="sellOil" data-arg="${left[0].fieldId}">Πώληση λαδιού</button></div>`:'<span class="note">Πουλήθηκε όλο</span>'}</div>`}
-function dieselHtml(){const y=new Date().getFullYear(),lim=num(S.settings.dieselLimit?.[y]);if(!lim)return '';const u=dieselUsed(y),left=r1(lim-u);
-  return `<div class="card"><span class="label">Πετρέλαιο myDIESEL ${y}</span><span class="big ${left<0?'neg':''}">${nf.format(Math.max(left,0))} λίτρα</span><span class="note">${left<0?`Ξεπέρασες το όριο κατά ${nf.format(-left)} λίτρα. `:'μένουν από το όριο · '}Πήρες ${nf.format(u)} από ${nf.format(lim)} λίτρα${y===2026?' από 1/11':''}.</span></div>`}
+// The overrun of a year is taken off the next year's limit (ΑΑΔΕ, myDIESEL); unused litres are lost at the end of the year.
+const dieselOver=y=>{const l=num(S.settings.dieselLimit?.[y]);return l?Math.max(0,r1(dieselUsed(y)-l)):0};
+function dieselHtml(){const y=new Date().getFullYear(),lim0=num(S.settings.dieselLimit?.[y]);if(!lim0)return '';const over=dieselOver(y-1),lim=Math.max(0,r1(lim0-over)),u=dieselUsed(y),left=r1(lim-u),dec=today().slice(5,7)==='12';
+  return `<div class="card"><span class="label">Πετρέλαιο myDIESEL ${y}</span><span class="big ${left<0?'neg':''}">${nf.format(Math.max(left,0))} λίτρα</span><span class="note">${left<0?`Ξεπέρασες το όριο κατά ${nf.format(-left)} λίτρα: αφαιρούνται από το όριο του ${y+1}. `:'μένουν από το όριο · '}Πήρες ${nf.format(u)} από ${nf.format(lim)} λίτρα${y===2026?' από 1/11':''}.${over?` Το όριο είναι ${nf.format(lim0)} μείον ${nf.format(over)} λίτρα υπέρβασης του ${y-1}.`:''}${dec&&left>0?` <b>Τα λίτρα που περισσεύουν χάνονται στις 31/12.</b>`:''}</span></div>`}
 const entryName=e=>e.kind==='income'?(farmInc(e)&&e.incomeKind==='produce'?(e.product?'Πώληση':'Πώληση άλλου προϊόντος'):INC[e.incomeKind]?.name||'Έσοδο')+(e.product?' · '+e.product:''):e.veh?`${e.task||VR[e.veh.rec]?.name||''} · ${vehName(e.veh.id)}`:e.task||'';
 function recentHtml(){const td=today(),rs=entriesSorted().filter(e=>e.date<=td&&(e.kind==='farm'||e.fieldId===FARM||S.fields.has(e.fieldId))).slice(0,5);if(!rs.length)return '';
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Τελευταίες καταχωρίσεις</h2><button type="button" class="linkbtn" data-act="logView" data-arg="">Όλο το ημερολόγιο</button></div><div class="recent">${rs.map(e=>{const c=entryCost(e);
@@ -1141,7 +1154,7 @@ function remFormHtml(){const td=today();return `<form id="remForm" class="card f
 function renderHome(){if(document.activeElement?.closest('#remForm,#dpForm,#homeQ'))return;
   const el=$('#tab-home');
   if(dbState==='loading'){el.innerHTML='<div class="card empty"><p>Φορτώνω τα αγροτεμάχια σου…</p></div>';return}
-  if(!db){el.innerHTML=`<div class="card empty"><h2>Η αποθήκευση δεν είναι διαθέσιμη</h2><p>Άνοιξε τη σελίδα από το claude.ai, συνδεδεμένος, για να αποθηκεύονται οι καταχωρίσεις σου.</p></div>`;return}
+  if(!db){el.innerHTML=`<div class="card empty"><h2>Η αποθήκευση δεν είναι διαθέσιμη</h2><p>${window.katastixoNative?'Κλείσε το Αγρολόγιο και άνοιξέ το ξανά. Αν το μήνυμα μείνει, διάλεξε Αρχείο → Επαναφορά από αντίγραφο.':'Άνοιξε τη σελίδα από το claude.ai, συνδεδεμένος, για να αποθηκεύονται οι καταχωρίσεις σου.'}</p></div>`;return}
   const fs=fieldsSorted();
   if(!fs.length){el.innerHTML=guideHtml(fs)||`<div class="card empty"><h2>Ξεκίνα από τα αγροτεμάχια σου</h2><p>Πρόσθεσε κάθε αγροτεμάχιο με την καλλιέργεια, τα στρέμματα και τον αριθμό δέντρων ή κλιμάτων. Μπορείς να τα φέρεις και από το Google Earth με αρχείο KML.</p><button class="primary" data-act="addField">+ Πρώτο αγροτεμάχιο</button></div>`;return}
   const st=stats(),gs=homeGroups(fs,st);
@@ -1168,7 +1181,7 @@ function renderFieldSelects(){
   const opts=fs.filter(f=>!rentNow(f)).map(op).join('')+(out.length?`<optgroup label="Νοικιασμένα σε άλλους (μόνο ενοίκιο)">${out.map(op).join('')}</optgroup>`:'');
   const ef=$('#eField'),v=ef.value;ef.innerHTML=fs.length?'<option value="" disabled>Διάλεξε αγροτεμάχιο…</option>'+opts+(fs.some(f=>f.crop==='olive'&&!rentNow(f))?`<option value="${MILL_PICK}">Άλεση ελιάς (από ένα ή περισσότερα αγροτεμάχια)</option>`:'')+`<option value="${FARM}">Όλο το κτήμα (κοινό έξοδο ή πώληση από όλα)</option>`:'<option value="">Πρόσθεσε πρώτα ένα αγροτεμάχιο</option>';if(v&&(S.fields.has(v)||(v===FARM&&fs.length)))ef.value=v;else ef.value='';
   renderLogControls();const seasons=allSeasons();
-  const rs=$('#repSeason'),rsv=rs.value;rs.innerHTML='<option value="closed">Τελευταία ολοκληρωμένη</option><option value="open">Τρέχουσα (σε εξέλιξη)</option><option value="">Όλες οι χρονιές</option>'+seasons.map(y=>`<option value="${y}">${seasonOpt(y)}</option>`).join('');if(rsv&&[...rs.options].some(o=>o.value===rsv))rs.value=rsv;else rs.value=[...S.fields.keys()].some(id=>lastClosed(id)!=null)?'closed':'open';
+  const rs=$('#repSeason'),rsv=rs.value;rs.innerHTML='<option value="closed">Τελευταία ολοκληρωμένη</option><option value="open">Τρέχουσα (μαζί με τη φετινή συγκομιδή)</option><option value="">Όλες οι χρονιές</option>'+seasons.map(y=>`<option value="${y}">${seasonOpt(y)}</option>`).join('');if(rsv&&[...rs.options].some(o=>o.value===rsv))rs.value=rsv;else rs.value=[...S.fields.keys()].some(id=>lastClosed(id)!=null)?'closed':'open';
   if(!editing)syncEntryForm(false);
 }
 
@@ -1245,7 +1258,8 @@ const extraTxt=x=>x.kind==='wpay'?`Πληρωμή εργάτη · ${x.worker||''
 // The entries that pass the filters, newest first, each with the part of its cost and income that falls in them.
 function logItems(o,from,to){const fieldSet=o.field.startsWith('c:')?new Set(fieldsSorted().filter(f=>f.crop===o.field.slice(2)).map(f=>f.id)):o.field&&o.field!==FARM?new Set([o.field]):null;
   const seOk=(fid,s)=>!o.season||(o.season==='open'?s===openSeason(fid):o.season==='closed'?s===lastClosed(fid):s===+o.season);
-  const part=e=>!fieldSet&&!o.season?1:farmInc(e)?(fieldSet?0:['open','closed'].includes(o.season)||e.season===+o.season?1:0):entryParts(e).filter(p=>(!fieldSet||fieldSet.has(p.id))&&seOk(p.id,p.season)).reduce((a,p)=>a+p.share,0);
+  let sy=null;const seYs=()=>sy||(sy=new Set(fieldsSorted().flatMap(f=>o.season==='open'?[openSeason(f.id),gapAt(f.id,today())?.y]:[lastClosed(f.id)]).filter(y=>y!=null)));
+  const part=e=>!fieldSet&&!o.season?1:farmInc(e)?(fieldSet?0:['open','closed'].includes(o.season)?(seYs().has(e.season)?1:0):e.season===+o.season?1:0):entryParts(e).filter(p=>(!fieldSet||fieldSet.has(p.id))&&seOk(p.id,p.season)).reduce((a,p)=>a+p.share,0);
   const wk=o.worker?normWord(o.worker):'',out=[];
   for(const e of entriesSorted()){
     if(from&&e.date<from||to&&e.date>to)continue;
@@ -1350,7 +1364,7 @@ function bindDebtPay(){const f=$('#dpForm');if(!f)return;f.onsubmit=async ev=>{e
     document.activeElement?.blur();f.hidden=true;const id=d.ids[0],e=S.entries.get(id),left=Math.round((d.amt-amount)*100)/100;
     const ops=[{c:'entries',id,data:{...e,paidParts:[...(e.paidParts||[]),{date,amount}],updatedAt:Date.now()}}];
     if(left<=0.004)for(const x of d.ids){const ex=x===id?ops[0].data:S.entries.get(x);const o={c:'entries',id:x,data:{...ex,unpaid:false,paidDate:date,updatedAt:Date.now()}};if(x===id)ops[0]=o;else ops.push(o)}
-    const olds=d.ids.map(x=>({c:'entries',id:x,data:S.entries.get(x)}));
+    const olds=d.ids.map(x=>({c:'entries',id:x,data:{...S.entries.get(x),updatedAt:Date.now()}}));
     try{await writeMany(ops);toast(left>0.004?`Η πληρωμή αποθηκεύτηκε. Μένουν ${eur2.format(left)}`:'Εξοφλήθηκε',()=>writeMany(olds))}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}return}
   const worker=$('#dpWho').value,amount=num($('#dpAmt').value),date=$('#dpDate').value;if(!worker||!(amount>0)||!isDate(date)){toast('Γράψε ποσό και ημερομηνία');return}
   const w=workerList().find(x=>normWord(x.name)===normWord(worker)),left=Math.round(((w?.owed||0)-amount)*100)/100;document.activeElement?.blur();f.hidden=true;
@@ -1467,7 +1481,7 @@ function startInfo(fid){const f=S.fields.get(fid);if(!f||f.crop==='none')return 
   const o=openSeason(fid),es=fieldEntries(fid).filter(e=>e.season===o&&isDate(e.date)),marker=es.find(e=>e.start)||null;
   const H=fieldEntries(fid).filter(e=>e.kind==='work'&&e.harvestDone&&e.season===o-1).sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(es.some(e=>e.kind==='work'&&HARVEST.has(e.task)&&!e.harvestDone))return {state:'harvest',y:o,last:es.map(e=>e.date).sort().pop()};
-  if(es.length)return {state:'started',y:o,marker,from:marker?.date||es.map(e=>e.date).sort()[0]};
+  const ws=es.filter(e=>e.kind==='work'||e.start);if(ws.length)return {state:'started',y:o,marker,from:marker?.date||ws.map(e=>e.date).sort()[0]};
   return {state:'ready',y:o,after:H?.date||null}}
 function openSeasonStart(one){const card=$('#seasonStart');const fs=fieldsSorted().filter(f=>f.crop!=='none');
   const rows=fs.map(f=>({f,si:startInfo(f.id)}));const crops=[...new Set(rows.map(r=>r.f.crop))].sort((a,b)=>cropKeys().indexOf(a)-cropKeys().indexOf(b));
@@ -1554,7 +1568,7 @@ function openFieldForm(id){
     if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent=n?`Σίγουρα; Σβήνονται και ${plural(n,'καταχώριση','καταχωρίσεις')}. Πάτα ξανά`:'Σίγουρα; Πάτα ξανά';return}
     const f=S.fields.get(id);e.target.disabled=true;
     try{await writeMany([...mine.map(([eid])=>({c:'entries',id:eid,del:true})),{c:'fields',id,del:true}]);card.hidden=true;
-      toast(n?`Το αγροτεμάχιο και ${plural(n,'καταχώριση','καταχωρίσεις')} διαγράφηκαν`:'Το αγροτεμάχιο διαγράφηκε',()=>writeMany([{c:'fields',id,data:f},...mine.map(([eid,x])=>({c:'entries',id:eid,data:x}))]))}
+      toast(n?`Το αγροτεμάχιο και ${plural(n,'καταχώριση','καταχωρίσεις')} διαγράφηκαν`:'Το αγροτεμάχιο διαγράφηκε',()=>writeMany([{c:'fields',id,data:{...f,updatedAt:Date.now()}},...mine.map(([eid,x])=>({c:'entries',id:eid,data:{...x,updatedAt:Date.now()}}))]))}
     catch(err){toast('Δεν διαγράφηκε: '+(err.message||err.code));e.target.disabled=false}};
   $('#fForm').onsubmit=async ev=>{ev.preventDefault();
     if(num($('#fStr').value)<0||num($('#fPlants').value)<0){toast('Οι αριθμοί δεν μπορεί να είναι αρνητικοί');return}
@@ -1660,7 +1674,7 @@ async function handleKml(file){
       const geo=p.coords.length>=3?{boundary:coordsToStr(p.coords),lat:null,lon:null}:{boundary:'',lat:p.coords[0][1],lon:p.coords[0][0]};
       if(v.startsWith('new-'))ops.push({c:'fields',id:null,data:{name:p.name,crop:v.slice(4),stremmata:p.coords.length>=3?Math.round(areaStr(p.coords)*10)/10:0,plants:0,variety:'',irrigated:false,notes:'',...geo,createdAt:Date.now()}});
       else{const f=S.fields.get(v);if(p.coords.length<3&&parseCoords(f?.boundary).length>=3)continue; // a point never wipes an existing boundary
-        ops.push({c:'fields',id:v,data:{...f,...geo}})}n++}
+        ops.push({c:'fields',id:v,data:{...f,...geo,updatedAt:Date.now()}})}n++}
     $('#kmGo').disabled=true;$('#kmGo').textContent='Εισαγωγή…';try{await writeMany(ops)}catch(e){toast('Η εισαγωγή σταμάτησε: '+(e.message||e.code));$('#kmGo').disabled=false;$('#kmGo').textContent='Εισαγωγή';return}
     box.hidden=true;toast(!n?'Δεν άλλαξε τίποτα':n===1?'Εισήχθη 1 αγροτεμάχιο ή όριο':`Εισήχθησαν ${n} αγροτεμάχια ή όρια`)};
 }
@@ -1689,7 +1703,7 @@ function renderReports(){
   const sel=$('#repSeason').value||'';const st=filteredStats(sel);
   if(!st.length){el.innerHTML=`<div class="card empty"><p>${sel==='closed'?'Δεν υπάρχει ακόμα ολοκληρωμένη συγκομιδή. Διάλεξε «Τρέχουσα χρονιά» ή σημείωσε «Ολοκληρώθηκε η συγκομιδή» στην εργασία Συγκομιδή.':'Δεν υπάρχουν στοιχεία για αυτή την επιλογή.'}</p></div>`;return}
   const byCrop={};for(const s of st){const f=S.fields.get(s.fieldId);const k=f.crop;const c=byCrop[k]??={cost:0,income:0,net:0,str:0,plants:0,kgFruit:0,kgOil:0,millKept:0,home:0,stored:0,oilSoldKg:0,oilSoldAmt:0,oilStock:0,n:0,byCat:{}};
-    c.cost+=s.cost;c.income+=s.income;c.net+=s.net;c.kgFruit+=s.kgFruit;c.kgOil+=s.kgOil;c.millKept+=s.millKept;c.home+=s.home;c.stored+=s.stored;c.oilSoldKg+=s.oilSoldKg;c.oilSoldAmt+=s.oilSoldAmt;c.oilStock+=s.oilStock;c.n++;c.sales=(c.sales||0)+s.sales;c.kgMain=(c.kgMain||0)+(s.kgMain||0);for(const [k2,v] of Object.entries(s.byCat))c.byCat[k2]=(c.byCat[k2]||0)+v;
+    c.cost+=s.cost;c.income+=s.income;c.net+=s.net;c.kgFruit+=s.kgFruit;c.kgOil+=s.kgOil;c.millKept+=s.millKept;c.home+=s.home;c.stored+=s.stored;c.oilSoldKg+=s.oilSoldKg;c.oilSoldAmt+=s.oilSoldAmt;c.oilStock+=Math.max(0,s.oilStock);c.farmSold=(c.farmSold||0)+(s.farmSoldKg||0);c.n++;c.sales=(c.sales||0)+s.sales;c.kgMain=(c.kgMain||0)+(s.kgMain||0);for(const [k2,v] of Object.entries(s.byCat))c.byCat[k2]=(c.byCat[k2]||0)+v;
     // Στρέμματα counted once per field and year, so «ανά στρέμμα» over several years is a yearly average.
     c.str+=s.stremmata;c.plants+=num(f.plants);if(s.fruitEst)c.fEst=1;if(s.oilEst)c.oEst=1;if(s.kgFruit&&s.kgOil){c.yF=(c.yF||0)+s.kgFruit;c.yO=(c.yO||0)+s.kgOil}}
   const multi=sel==='';
@@ -1703,13 +1717,13 @@ function renderReports(){
     <dl class="kv"><dt>Έσοδα (με επιδότηση)</dt><dd>${money(c.income)}</dd><dt>Έξοδα</dt><dd>${money(c.cost)}</dd>
     <dt>Ανά στρέμμα${multi?' τον χρόνο':''}</dt><dd class="${signCls(c.net)}">${c.str?eur.format(c.net/c.str):'–'}</dd>
     ${c.kgMain?`<dt>Κόστος ανά κιλό${k==='olive'?' λαδιού':''}</dt><dd>${(k==='olive'?c.oEst:c.fEst)?'≈ ':''}${eur2.format(c.cost/c.kgMain)}</dd><dt>Χωρίς ζημιά από</dt><dd>${(k==='olive'?c.oEst:c.fEst)?'≈ ':''}${eur2.format(Math.max(0,c.cost-(c.income-c.sales))/c.kgMain)} / κιλό</dd>`:''}
-    ${k==='olive'?`<dt>Λάδι</dt><dd>${c.kgOil?kgf(c.kgOil,c.oEst)+' κιλά':'<span class="note">φαίνεται μετά την άλεση</span>'}${c.yF&&c.yO?` · απόδοση ${c.fEst||c.oEst?'≈ ':''}${nfq.format(c.yF/c.yO)} κιλά καρπού ανά κιλό λαδιού`:''}</dd>${c.kgFruit?`<dt>Καρπός</dt><dd>${kgf(c.kgFruit,c.fEst)} κιλά${c.fEst?' <span class="note">(εκτίμηση συγκομιδής)</span>':''}</dd>`:''}${c.millKept||c.home||c.stored?`<dt>Από το λάδι</dt><dd>κράτηση ${nf.format(c.millKept)} · σπίτι ${nf.format(c.home)} · φύλαξη ${nf.format(c.stored)} κιλά</dd><dt>Πωλήσεις λαδιού</dt><dd>${nf.format(c.oilSoldKg)} κιλά${c.oilSoldKg?` · μέση τιμή ${eur2.format(c.oilSoldAmt/c.oilSoldKg)}/κ.`:''} · απόθεμα <b>${nf.format(c.oilStock)} κιλά</b></dd>`:''}`:`<dt>${k==='vine'?'Σταφύλια':'Παραγωγή'}</dt><dd>${nf.format(c.kgFruit)} κιλά</dd>`}</dl>
+    ${k==='olive'?`<dt>Λάδι</dt><dd>${c.kgOil?kgf(c.kgOil,c.oEst)+' κιλά':'<span class="note">φαίνεται μετά την άλεση</span>'}${c.yF&&c.yO?` · απόδοση ${c.fEst||c.oEst?'≈ ':''}${nfq.format(c.yF/c.yO)} κιλά καρπού ανά κιλό λαδιού`:''}</dd>${c.kgFruit?`<dt>Καρπός</dt><dd>${kgf(c.kgFruit,c.fEst)} κιλά${c.fEst?' <span class="note">(εκτίμηση συγκομιδής)</span>':''}</dd>`:''}${c.millKept||c.home||c.stored?`<dt>Από το λάδι</dt><dd>κράτηση ${nf.format(c.millKept)} · σπίτι ${nf.format(c.home)} · φύλαξη ${nf.format(c.stored)} κιλά</dd><dt>Πωλήσεις λαδιού</dt><dd>${nf.format(c.oilSoldKg)} κιλά${c.oilSoldKg?` · μέση τιμή ${eur2.format(c.oilSoldAmt/c.oilSoldKg)}/κ.`:''} ${c.farmSold>0.05?` · για όλο το κτήμα ${nf.format(r1(c.farmSold))} κιλά`:''} · απόθεμα <b>${nf.format(r1(c.oilStock))} κιλά</b></dd>`:''}`:`<dt>${k==='vine'?'Σταφύλια':'Παραγωγή'}</dt><dd>${nf.format(c.kgFruit)} κιλά</dd>`}</dl>
     ${catBar(c.byCat)}</div>`).join('')}${farmTotalHtml(st,label)}</div>
   ${compareHtml()}
   <h2>Ανά αγροτεμάχιο και χρονιά</h2>
   <div class="tablewrap"><table class="rep">
     <thead><tr><th>Αγροτεμάχιο</th><th>Χρονιά</th><th>Κατάσταση</th><th class="r">Έξοδα</th><th class="r">εκ των οποίων οικογ.</th><th class="r">Πωλήσεις</th><th class="r">Επιδότηση</th><th class="r">Καθαρό</th><th class="r">/ στρέμμα</th><th class="r">Παραγωγή</th><th class="r">Κόστος / κιλό</th></tr></thead>
-    <tbody>${st.map(s=>{const f=S.fields.get(s.fieldId);return `<tr><td>${esc(f.name)} ${cropChip(f.crop)}</td><td>${seasonName(s.season,f.crop)}</td><td>${s.rented?'<span class="chip rented">Νοικιασμένο</span>':s.closed?'<span class="chip closed">Ολοκληρώθηκε</span>':'<span class="chip open">Σε εξέλιξη</span>'}</td>
+    <tbody>${st.map(s=>{const f=S.fields.get(s.fieldId);return `<tr><td>${esc(f.name)} ${cropChip(f.crop)}</td><td>${seasonName(s.season,f.crop)}</td><td>${s.rented?'<span class="chip rented">Νοικιασμένο</span>':s.closed?'<span class="chip closed">Ολοκληρώθηκε</span>':f.crop==='none'?'<span class="chip">Χωρίς καλλιέργεια</span>':'<span class="chip open">Σε εξέλιξη</span>'}</td>
       <td class="r">${money(s.cost)}</td><td class="r">${money(s.family)}</td><td class="r">${money(s.sales+s.otherInc)}</td><td class="r">${money(s.subsidy)}${s.subsidyIsEst?'*':''}${s.subsidyPart?`<br><small class="muted">από ${money(s.subsidyPart)} εκτίμηση</small>`:''}</td>
       <td class="r ${signCls(s.net)}"><b>${money(s.net)}</b></td><td class="r ${signCls(s.net)}">${s.perStr!=null?eur.format(s.perStr):'–'}</td>      <td class="r">${f.crop==='olive'?(s.kgOil?kgf(s.kgOil,s.oilEst)+' κ. λάδι':s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ. καρπού':'–'):(s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ.':'–')}</td><td class="r">${s.costPerKg!=null?(s.kgEst?'≈ ':'')+eur2.format(s.costPerKg):'–'}</td></tr>`}).join('')}</tbody>
   </table></div>
@@ -1734,8 +1748,9 @@ function sprayRows(st){const keys=new Set(st.map(s=>s.fieldId+'|'+s.season));con
 function sprayCardHtml(st){const rows=sprayRows(st),n=rows.length;
   // What the electronic record (from 1/1/2027) needs and is still missing.
   const miss=[['χωρίς αριθμό ΕΑΕ ή ΚΑΕΚ στο αγροτεμάχιο',r=>!parcelId(r.f)],['χωρίς το ποιος ψέκασε',r=>!r.e.sprayWho],['χωρίς ποσότητα',r=>!r.total],['φυτοφάρμακα χωρίς αριθμό άδειας',r=>r.p.type==='chem'&&!r.p.licence]].map(([t,fn])=>[t,rows.filter(fn).length]).filter(([,k])=>k);
-  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Βιβλίο ψεκασμών και λιπάνσεων</h2><div class="row"><button type="button" data-act="sprayPdf"${n?'':' disabled'}>PDF</button><button type="button" data-act="sprayXlsx"${n?'':' disabled'}>Excel</button></div></div>
-    <p class="note">${n?`${plural(n,'εφαρμογή προϊόντος','εφαρμογές προϊόντων')} για τις χρονιές που δείχνει η αναφορά. Ημερομηνία και ώρα, αγροτεμάχιο με αριθμό ΕΑΕ ή ΚΑΕΚ, στρέμματα που ψεκάστηκαν, ποιος ψέκασε, προϊόν, δραστική ουσία, αριθμός άδειας, δόση, ποσότητα και πότε επιτρέπεται η συγκομιδή.`+(miss.length?`</p><p class="note neg">Λείπουν στοιχεία: ${miss.map(([t,k])=>`${k} ${t}`).join(', ')}. ${today()<'2027-01-01'?'Συμπλήρωσέ τα πριν το βιβλίο γίνει ηλεκτρονικό (1/1/2027).':'Τα ζητάει το ηλεκτρονικό βιβλίο.'}`:''):'Δεν υπάρχουν ακόμα προϊόντα. Όταν καταχωρίζεις ψεκασμό ή λίπανση, γράψε τι ρίχτηκε στο «Βιβλίο ψεκασμών και λιπάνσεων» της καταχώρισης.'}</p></div>`}
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Βιβλίο ψεκασμών και λιπάνσεων</h2><div class="row"><button type="button" data-act="sprayPdf"${n?'':' disabled'}>PDF</button><button type="button" data-act="sprayXlsx"${n?'':' disabled'}>Excel</button><button type="button" data-act="sprayCsv"${n?'':' disabled'}>CSV</button></div></div>
+    <p class="note">${n?`${plural(n,'εφαρμογή προϊόντος','εφαρμογές προϊόντων')} για τις χρονιές που δείχνει η αναφορά. Ημερομηνία και ώρα, αγροτεμάχιο με αριθμό ΕΑΕ ή ΚΑΕΚ, στρέμματα που ψεκάστηκαν, ποιος ψέκασε, προϊόν, δραστική ουσία, αριθμός άδειας, δόση, ποσότητα και πότε επιτρέπεται η συγκομιδή.`+(miss.length?`</p><p class="note neg">Λείπουν στοιχεία: ${miss.map(([t,k])=>`${k} ${t}`).join(', ')}. ${today()<'2027-01-01'?'Συμπλήρωσέ τα πριν το βιβλίο γίνει ηλεκτρονικό (1/1/2027).':'Τα ζητάει το ηλεκτρονικό βιβλίο.'}`:''):'Δεν υπάρχουν ακόμα προϊόντα. Όταν καταχωρίζεις ψεκασμό ή λίπανση, γράψε τι ρίχτηκε στο «Βιβλίο ψεκασμών και λιπάνσεων» της καταχώρισης.'}</p>
+    <p class="note">Από 01/01/2027 τα φυτοφάρμακα καταγράφονται ηλεκτρονικά (Καν. ΕΕ 2023/564): κράτα το Excel ή το CSV (όχι μόνο το PDF) και φύλαξε τα στοιχεία 3 χρόνια. Για το πώς τα δίνεις στις αρχές, ρώτα τον γεωπόνο ή τη ΔΑΟΚ.</p></div>`}
 function vatHtml(){const ys=vatYears();if(!ys.length)return '';const pct=num(S.settings.vatPct??6);
   return `<div class="card"><h2>Επιστροφή ΦΠΑ αγροτών (ειδικό καθεστώς)</h2>
     <div class="tablewrap"><table class="rep"><thead><tr><th>Έτος πωλήσεων</th><th class="r">Πωλήσεις</th><th class="r">Με παραστατικό</th><th class="r">Επιστροφή ${nf.format(pct)} %</th><th class="r">Χωρίς παραστατικό</th></tr></thead>
@@ -1750,19 +1765,28 @@ async function exportSprayPdf(){if(!window.jspdf?.jsPDF){toast('Η βιβλιο�
     head:[['Ημερομηνία','Αγροτεμάχιο','ΕΑΕ / ΚΑΕΚ','Καλλιέργεια','Στρ. που ψεκάστ.','Ποιος','Είδος','Εμπορικό όνομα','Δραστική ουσία','Αρ. άδειας','Δόση / στρ.','Σύνολο','Για','Ημέρες','Συγκομιδή από']],
     body:rows.map(r=>[fmtDate(r.e.date)+(r.e.sprayTime?' '+r.e.sprayTime:''),r.f.name,parcelId(r.f),CROPS[r.f.crop].name,nf.format(r.str),r.e.sprayWho||'',r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο',r.p.name||'',r.p.active||'',r.p.licence||'',r.dose?qtyTxt(r.dose,r.p.unit):'',r.total?qtyTxt(r.total,r.p.unit):'',r.p.target||'',num(r.p.phi)||'',r.safe?fmtDate(r.safe):''])});
   if(await saveFile(`Agrologio_psekasmoi_${today()}.pdf`,doc.output('blob')))toast('Το PDF αποθηκεύτηκε')}
+async function exportSprayCsv(){const rows=sprayRows(filteredStats($('#repSeason').value||''));if(!rows.length){toast('Δεν υπάρχουν προϊόντα για αυτή τη χρονιά');return}
+  const xr=sprayXRows(rows),keys=Object.keys(xr[0]),cell=v=>{const s=String(v??'').replace(/\r?\n/g,' ');return /[;"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const txt='\ufeff'+[keys.join(';'),...xr.map(r=>keys.map(k=>cell(typeof r[k]==='number'?String(r[k]).replace('.',','):r[k])).join(';'))].join('\r\n');
+  if(await saveFile(`Agrologio_psekasmoi_${today()}.csv`,new Blob([txt],{type:'text/csv'})))toast('Το CSV αποθηκεύτηκε')}
 async function exportSprayXlsx(){if(typeof XLSX==='undefined'){toast('Η βιβλιοθήκη Excel δεν φόρτωσε');return}
   const rows=sprayRows(filteredStats($('#repSeason').value||''));if(!rows.length){toast('Δεν υπάρχουν προϊόντα για αυτή τη χρονιά');return}
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(sprayXRows(rows));XLSX.utils.book_append_sheet(wb,ws,'Ψεκασμοί-Λιπάνσεις');
   if(await saveFile(`Agrologio_psekasmoi_${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])))toast('Το Excel αποθηκεύτηκε')}
 const parcelId=f=>[f.eaeNo,f.kaek].filter(Boolean).join(' / ');
-const sprayXRows=rows=>rows.map(r=>({'Ημερομηνία':fmtDate(r.e.date),'Ώρα':r.e.sprayTime||'','Αγροτεμάχιο':r.f.name,'Αρ. αγροτεμαχίου ΕΑΕ':r.f.eaeNo||'','ΚΑΕΚ':r.f.kaek||'','Καλλιέργεια':CROPS[r.f.crop].name,'Στρέμματα που ψεκάστηκαν':r.str,'Εκτάρια':Math.round(r.str/10*1000)/1000,'Ποιος ψέκασε':r.e.sprayWho||'','Είδος':r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο','Εμπορικό όνομα':r.p.name||'','Δραστική ουσία':r.p.active||'','Αρ. άδειας':r.p.licence||'','Δόση ανά στρέμμα':r.dose?Math.round(r.dose*1000)/1000:'','Μονάδα':r.p.unit||'','Συνολική ποσότητα':r.total||'','Ανά δέντρο ή κλήμα':r.pp?Math.round(r.pp*1000)/1000:'','Για':r.p.target||'','Ημέρες πριν τη συγκομιδή':num(r.p.phi)||'','Συγκομιδή από':r.safe?fmtDate(r.safe):'','Σημείωση':r.e.note||''}));
+const EPPO={olive:'OLVEU',vine:'VITVI'};
+// Nitrogen from the N of «N-P-K»: kg of N per στρέμμα (only for a quantity in kg).
+const nPerStr=(p,total,str)=>{const n=num(String(p.npk||'').split(/[-–\/ ]+/)[0]);if(!(n>0)||!(str>0)||!total)return null;const kg=p.unit==='κιλά'?total:p.unit==='γρ.'?total/1000:null;return kg==null?null:Math.round(kg*n/100/str*100)/100};
+const sprayXRows=rows=>rows.map(r=>({'Ημερομηνία':fmtDate(r.e.date),'Ώρα':r.e.sprayTime||'','Αγροτεμάχιο':r.f.name,'Αρ. αγροτεμαχίου ΕΑΕ':r.f.eaeNo||'','ΚΑΕΚ':r.f.kaek||'','Καλλιέργεια':CROPS[r.f.crop].name,'Κωδικός EPPO':EPPO[r.f.crop]||'','Στρέμματα που ψεκάστηκαν':r.str,'Εκτάρια':Math.round(r.str/10*1000)/1000,'Ποιος ψέκασε':r.e.sprayWho||'','Είδος':r.p.type==='fert'?'Λίπασμα':'Φυτοφάρμακο','Εμπορικό όνομα':r.p.name||'','Δραστική ουσία':r.p.active||'','Αρ. άδειας':r.p.licence||'','Στάδιο BBCH':r.p.bbch||'','N-P-K':r.p.npk||'','Άζωτο (κιλά/στρ.)':nPerStr(r.p,r.total,r.str)??'','Δόση ανά στρέμμα':r.dose?Math.round(r.dose*1000)/1000:'','Μονάδα':r.p.unit||'','Συνολική ποσότητα':r.total||'','Ανά δέντρο ή κλήμα':r.pp?Math.round(r.pp*1000)/1000:'','Για':r.p.target||'','Ημέρες πριν τη συγκομιδή':num(r.p.phi)||'','Συγκομιδή από':r.safe?fmtDate(r.safe):'','Σημείωση':r.e.note||''}));
 
 function renderCloud(c){const el=$('#cloudCard');if(!el)return;const N=window.katastixoNative;if(!N?.cloudGet){el.hidden=true;return}
   if(!c){N.cloudGet().then(renderCloud).catch(()=>{el.hidden=true});return}el.hidden=false;
   el.innerHTML=`<h2>Αντίγραφο στο OneDrive</h2><p class="note">Κάθε μέρα, όσο είναι ανοιχτό το πρόγραμμα, φυλάγεται ένα αντίγραφο των στοιχείων και στον φάκελο του OneDrive (κρατιούνται τα 14 τελευταία). Αν χαλάσει ο υπολογιστής, σε άλλον υπολογιστή εγκαθιστάς το Αγρολόγιο και διαλέγεις Αρχείο → Επαναφορά από αντίγραφο → Άλλο αρχείο.</p>
   ${c.dir?`<label class="check"><input type="checkbox" data-act="cloudOn" ${c.on?'checked':''}> Αντίγραφο κάθε μέρα στο <b>${esc(c.dir)}</b></label>`:'<p class="note warn">Δεν βρέθηκε OneDrive σε αυτόν τον υπολογιστή. Διάλεξε φάκελο (π.χ. Google Drive ή στικάκι).</p>'}
   <div class="row"><button type="button" data-act="cloudPick">${c.dir?'Άλλος φάκελος…':'Διάλεξε φάκελο…'}</button>${c.on&&c.last?`<span class="note">Τελευταίο αντίγραφο: ${new Date(c.last).toLocaleString('el-GR',{dateStyle:'short',timeStyle:'short'})}</span>`:''}${c.on&&c.err?`<span class="note neg">Δεν έγινε αντίγραφο: ${esc(c.err)}</span>`:''}</div>`}
-function renderSettings(){renderCloud();if(document.activeElement?.closest('#setForm'))return;const s=S.settings;$('#sHired').value=s.hiredDayRate??'';$('#sFamily').value=s.familyDayRate??'';$('#sSubOlive').value=s.subsidy?.olive??'';$('#sSubVine').value=s.subsidy?.vine??'';renderSubExtra();$('#sMillPct').value=s.millPct||'';$('#sVatPct').value=s.vatPct??6;const dy=new Date().getFullYear();$('#sDieselYear').textContent=dy;$('#sDieselLimit').value=s.dieselLimit?.[dy]??'';renderSubYears()}
+function renderSettings(){renderCloud();if(document.activeElement?.closest('#setForm'))return;const s=S.settings;$('#sHired').value=s.hiredDayRate??'';$('#sFamily').value=s.familyDayRate??'';$('#sSubOlive').value=s.subsidy?.olive??'';$('#sSubVine').value=s.subsidy?.vine??'';renderSubExtra();$('#sMillPct').value=s.millPct||'';$('#sVatPct').value=s.vatPct??6;const dy=new Date().getFullYear();$('#sDieselYear').textContent=dy;$('#sDieselLimit').value=s.dieselLimit?.[dy]??'';$('#sEaeEnd').value=eaeDates().end;$('#sEaeWd').value=eaeDates().wd;renderSubYears()}
+// Known for 2026 (ΑΑΔΕ Α.1161/2026): submission until 31/12/2026, withdrawal until 31/03/2027. Later years are typed in Settings.
+const eaeDates=()=>({end:isDate(S.settings.eae?.end)?S.settings.eae.end:S.settings.eae?'':'2026-12-31',wd:isDate(S.settings.eae?.wd)?S.settings.eae.wd:S.settings.eae?'':'2027-03-31'});
 // Subsidy rows for crops other than olive/vine that have fields.
 function renderSubExtra(){const box=$('#subExtra');const cs=cropsInUse().filter(c=>c!=='olive'&&c!=='vine');
   box.innerHTML=cs.map(c=>`<label class="setrow" for="sSub-${c}"><span><b>${esc(CROPS[c].name)}</b><small>Ανά στρέμμα, για τη χρονιά σε εξέλιξη</small></span><span class="unit"><input id="sSub-${c}" class="subC" data-c="${c}" type="number" min="0" step="any" inputmode="decimal" value="${esc(S.settings.subsidy?.[c]??'')}"><i>€ / στρ.</i></span></label>`).join('')}
@@ -1770,7 +1794,7 @@ function renderSubYears(){const box=$('#subYears');const crops=cropsInUse();
   const ys=[...new Set(crops.flatMap(pastYears))].sort((a,b)=>b-a);
   if(!ys.length){box.innerHTML='';return}
   box.innerHTML=`<p class="note" style="margin:0;padding:10px 14px;border-top:1px solid var(--line)"><b>Ολοκληρωμένες χρονιές.</b> Κάθε χρονιά κρατά το δικό της ποσό, ώστε η αλλαγή του ποσού πάνω να μην αλλάζει τα παλιά καθαρά.</p>`+
-    ys.map(y=>crops.filter(c=>pastYears(c).includes(y)).map(c=>`<label class="setrow"><span><b>${CROPS[c].name} ${seasonName(y,c)}</b></span><span class="unit"><input class="subY" data-y="${y}" data-c="${c}" inputmode="decimal" value="${String(subRate(y,c)).replace('.',',')}"><i>€ / στρ.</i></span></label>`).join('')).join('')}
+    ys.map(y=>crops.filter(c=>pastYears(c).includes(y)).map(c=>`<label class="setrow"><span><b>${CROPS[c].name} ${seasonName(y,c)}</b>${[...S.fields].some(([id,f])=>f.crop===c&&!rentNow(f)&&openSeason(id)<=y)?'<small>Η συγκομιδή αυτής της χρονιάς τρέχει ακόμα σε κάποια αγροτεμάχια.</small>':''}</span><span class="unit"><input class="subY" data-y="${y}" data-c="${c}" inputmode="decimal" value="${String(subRate(y,c)).replace('.',',')}"><i>€ / στρ.</i></span></label>`).join('')).join('')}
 
 
 function renderEntrySummary(){const el=$('#entrySummary');if(!el)return;const fs=fieldsSorted();if(!fs.length||!db){el.innerHTML='';return}
@@ -1800,6 +1824,8 @@ function seasonOptions(fid,selected){const f=S.fields.get(fid);if(!f)return '';c
 let seasonTouched=false;
 // Default season for a new entry: the harvest year that the date belongs to. Milling and income after the last harvest go to that harvest.
 // A milling belongs to the year of the harvest days it mills: the latest harvest day of the field up to that date.
+// The year a field's part of a (joint) milling goes to: its latest harvest day, even one finished without kilos; never the next year.
+function millSeason(fid,date,old){const hs=harvestSeasonAt(fid,date);if(hs!=null)return hs;let best=null;for(const e of S.entries.values())if(e.fieldId===fid&&e.kind==='work'&&HARVEST.has(e.task)&&e.date<=date&&(!best||e.date>best.date))best=e;if(best)return best.season;if(old)return old.season;const gp=gapAt(fid,date);return gp?gp.y:seasonAtDate(fid,date)}
 function harvestSeasonAt(fid,date){let best=null;for(const e of S.entries.values())if(e.fieldId===fid&&e.kind==='work'&&HARVEST.has(e.task)&&num(e.kgFruit)>0&&e.date<=date&&(!best||e.date>best.date))best=e;return best?best.season:null}
 function autoSeason(fid){const d=$('#eDate').value||today(),t=$('#eTask').value,gp=gapAt(fid,d);if(kind==='work'&&MILL.has(t)){const hs=harvestSeasonAt(fid,d);if(hs!=null)return hs}let y=gp?(kind==='work'&&!MILL.has(t)?gp.y+1:gp.y):seasonAtDate(fid,d);const lc=lastClosed(fid);
   // A late olive harvest (February, March) belongs to the autumn before, also in a field's first year.
@@ -1889,24 +1915,27 @@ function millStart(){const date=$('#eDate').value||today(),ol=fieldsSorted().fil
   const w=ol.map(f=>({f,w:waitingKg(f.id,date)})),on=w.filter(x=>x.w>0),first=(on[0]||w[0]).f;
   $('#eField').value=first.id;$('#eLines').innerHTML='';if(kind!=='work')setKind('work');else syncEntryForm(true);addLine(defaultLine());
   const mt=[...$('#eTask').options].find(o=>MILL.has(o.value));if(mt)$('#eTask').value=mt.value;
-  jointPre=new Set(on.slice(1).map(x=>x.f.id));$('#mJointOn').checked=on.length>1;syncTask();if(!editing)$('#mKgFruit').focus()}
+  jointPre=new Set(on.slice(1).map(x=>x.f.id));$('#mJointOn').checked=on.length>1;syncTask();
+  if(!on.length&&ol.length>1){toast(`Κανένα αγροτεμάχιο δεν έχει μάζεμα που περιμένει άλεση. Διάλεξε σε ποιο πάει η άλεση (τώρα: «${first.name}»).`);$('#eField').focus();return}
+  if(!editing)$('#mKgFruit').focus()}
 function waitingKg(fid,date,skip){const es=[...S.entries].filter(([id,e])=>e.fieldId===fid&&e.kind==='work'&&!skipIds(skip).has(id));
   const last=es.filter(([,e])=>MILL.has(e.task)&&e.date<=date).reduce((a,[,e])=>e.date>a?e.date:a,'');
-  return es.filter(([,e])=>HARVEST.has(e.task)&&e.date>last&&e.date<=date).reduce((a,[,e])=>a+num(e.kgFruit),0)}
+  const hs=es.filter(([,e])=>HARVEST.has(e.task)&&e.date>last&&e.date<=date&&num(e.kgFruit)>0);if(!hs.length)return 0;
+  const y=hs.reduce((a,[,e])=>e.date>a.date?e:a,hs[0][1]).season;return hs.filter(([,e])=>e.season===y).reduce((a,[,e])=>a+num(e.kgFruit),0)}
 // What to leave out when an existing (joint) milling is changed: that milling and the other fields' parts of it.
 const skipIds=e=>e?new Set([...S.entries].filter(([id,x])=>id===e.id||(e.millGroup&&x.group===e.group&&MILL.has(x.task))).map(([id])=>id)):new Set();
 function jointIds(){const fid=$('#eField').value;if($('#mJointWrap').hidden||!$('#mJointOn').checked)return [fid];return [fid,...[...document.querySelectorAll('#mJList input:checked')].map(i=>i.value)]}
 function jointShares(ids,date,skip){const w=ids.map(id=>waitingKg(id,date,skip)),tw=w.reduce((a,b)=>a+b,0);if(tw>0)return ids.map((id,i)=>({id,share:w[i]/tw,w:w[i]}));
   const st=ids.map(id=>num(S.fields.get(id)?.stremmata)),ts=st.reduce((a,b)=>a+b,0);return ids.map((id,i)=>({id,share:ts?st[i]/ts:1/ids.length,w:0}))}
 function syncJoint(){const fid=$('#eField').value,f=S.fields.get(fid),date=$('#eDate').value||today();
-  const others=f?.crop==='olive'?fieldsSorted().filter(o=>o.id!==fid&&o.crop==='olive'&&!rentNow(o)):[];
+  const others=f?.crop==='olive'?fieldsSorted().filter(o=>o.id!==fid&&o.crop==='olive'&&!rentAt(o,date)):[];
   $('#mJointWrap').hidden=!MILL.has($('#eTask').value)||!others.length;if($('#mJointWrap').hidden)return;
   const was=jointPre||new Set(editing?.millGroup?editing.millGroup.ids:[...document.querySelectorAll('#mJList input:checked')].map(i=>i.value));
   if($('#mJList').dataset.for!==fid+date||editing||jointPre){jointPre=null;$('#mJList').dataset.for=fid+date;$('#mJList').innerHTML=others.map(o=>{const w=waitingKg(o.id,date,editing);return `<label class="check"><input type="checkbox" value="${o.id}"${was.has(o.id)?' checked':''}> ${esc(o.name)} <span class="note">${w?'≈ '+nf.format(w)+' κ. προς άλεση':'χωρίς μάζεμα για άλεση'}</span></label>`}).join('')}
   if(editing?.millGroup)$('#mJointOn').checked=true;$('#mJointBox').hidden=!$('#mJointOn').checked;jointHint()}
 function jointHint(){const ids=jointIds();const h=$('#mJHint');if(ids.length<2){h.textContent='Διάλεξε τα άλλα αγροτεμάχια της ίδιας άλεσης.';return}
   const fr=num($('#mKgFruit').value),oil=num($('#mKgOil').value),sh=jointShares(ids,$('#eDate').value||today(),editing);
-  h.innerHTML=`Γράψε τα κιλά της ζυγαριάς και το λάδι όλης της άλεσης. Η κράτηση, το σπίτι και η φύλαξη μένουν στο σύνολο. Καρπός και λάδι μοιράζονται ${sh.some(x=>x.w)?'ανάλογα με τα κιλά μαζέματος':'ανά στρέμμα (δεν βρέθηκαν κιλά μαζέματος)'}: `+sh.map(x=>`<b>${esc(S.fields.get(x.id).name)}</b> ${nf.format(Math.round(x.share*100))}%${fr?` · ${nf.format(r1(fr*x.share))} κ. καρπού`:''}${oil?` · ${nf.format(r1(oil*x.share))} κ. λάδι`:''}`).join(' — ')}
+  h.innerHTML=`Γράψε τα κιλά της ζυγαριάς και το λάδι όλης της άλεσης. Καρπός, λάδι, κράτηση, σπίτι και φύλαξη μοιράζονται ${sh.some(x=>x.w)?'ανάλογα με τα κιλά μαζέματος':'ανά στρέμμα (δεν βρέθηκαν κιλά μαζέματος)'}: `+sh.map(x=>`<b>${esc(S.fields.get(x.id).name)}</b> ${nf.format(Math.round(x.share*100))}%${fr?` · ${nf.format(r1(fr*x.share))} κ. καρπού`:''}${oil?` · ${nf.format(r1(oil*x.share))} κ. λάδι`:''}`).join(' — ')}
 function sackHint(){const fr=num($('#mKgFruit').value),date=$('#eDate').value||today();if(!fr)return '';let n=0,ok=true,any=false;
   for(const id of jointIds()){const es=[...S.entries].filter(([eid,e])=>e.fieldId===id&&e.kind==='work'&&!skipIds(editing).has(eid));const last=es.filter(([,e])=>MILL.has(e.task)&&e.date<=date).reduce((a,[,e])=>e.date>a?e.date:a,'');
     for(const [,e] of es)if(HARVEST.has(e.task)&&num(e.kgFruit)>0&&e.date>last&&e.date<=date){any=true;if(num(e.sacks)>0)n+=num(e.sacks);else ok=false}}
@@ -1920,9 +1949,13 @@ function syncMill(){if(!$('#mJointWrap').hidden&&!$('#mJointBox').hidden)jointHi
 // Year of a farm sale: always chosen by hand (Nick 24/12/2026), from the years in the book.
 function farmSeasons(){const ys=new Set(allSeasons());for(const id of S.fields.keys())ys.add(openSeason(id));return [...ys].filter(Boolean).sort((a,b)=>b-a)}
 function farmIncomeSync(){const sel=$('#eSeason'),cur=editing?editing.season:seasonTouched?+sel.value:'';
-  sel.innerHTML='<option value="">Διάλεξε χρονιά…</option>'+farmSeasons().map(y=>`<option value="${y}">${seasonName(y)}</option>`).join('');sel.value=cur&&[...sel.options].some(o=>+o.value===+cur)?String(cur):'';
   const iv=$('#iKind').value;$('#iKind').innerHTML=FARM_INC.map(id=>`<option value="${id}">${id==='produce'?'Πώληση άλλου προϊόντος':INC[id].name}</option>`).join('');if(FARM_INC.includes(iv))$('#iKind').value=iv;
+  farmYearList(cur);
   $('#rentNote').hidden=true;syncIncome();saveLabel()}
+// Years for a sale of the whole farm. Oil: only the years with oil from a milling, and the newest one with oil left is chosen (the user can change it).
+function farmYearList(cur){const sel=$('#eSeason'),oil=$('#iKind').value==='oil';let ys=farmSeasons(),pick='';
+  if(oil){const pool=oilPool(editing?.id),has=new Set(pool.map(r=>r.y));ys=ys.filter(y=>has.has(y)||y===cur);if(!cur){const w=pool.filter(r=>r.left>0.05).map(r=>r.y).sort((a,b)=>b-a)[0];if(w)pick=w}}
+  sel.innerHTML='<option value="">Διάλεξε χρονιά…</option>'+ys.map(y=>`<option value="${y}">${seasonName(y)}</option>`).join('');const v=cur||pick;sel.value=v&&[...sel.options].some(o=>+o.value===+v)?String(v):''}
 const farmQty=()=>$('#eField').value===FARM&&['produce','other'].includes($('#iKind').value);
 function syncIncome(){const k=INC[$('#iKind').value];const fq=farmQty(),kg=k?.unit==='κιλά'||fq;const f=S.fields.get($('#eField').value),rin=k?.id==='rentin',roil=rin&&f?.crop==='olive';
   const u=fq?$('#iUnit').value:'κιλά';$('#iUnitWrap').hidden=!fq;$('#iProdWrap').hidden=!fq;$('#iPriceWrap').firstChild.textContent=`Τιμή ανά ${UNIT_ONE[u]||u} (€)`;
@@ -1941,6 +1974,8 @@ function prodRow(p={}){const d=document.createElement('div');d.className='prod';
     <label class="f">Για (εχθρός ή σκοπός)<input class="pTarget" value="${esc(p.target||'')}" placeholder="π.χ. δάκος, κυκλοκόνιο"></label>
     <label class="f pChemOnly">Ημέρες πριν τη συγκομιδή<input class="pPhi" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.phi??'')}"></label>
     <label class="f pChemOnly">Αρ. άδειας κυκλοφορίας<input class="pLic" value="${esc(p.licence||'')}"></label>
+    <label class="f pChemOnly">Στάδιο BBCH<input class="pBbch" inputmode="numeric" value="${esc(p.bbch||'')}" placeholder="Αν το ζητά η ετικέτα"></label>
+    <label class="f pFertOnly">Λίπασμα N-P-K<input class="pNpk" value="${esc(p.npk||'')}" placeholder="π.χ. 20-10-10"></label>
     <label class="f">Επανάληψη σε (ημέρες)<input class="pRep" type="number" min="0" step="1" inputmode="numeric" value="${esc(p.repeat??'')}" placeholder="Για υπενθύμιση"></label>
   </div><p class="note pStock" hidden></p><div class="row" style="justify-content:space-between"><span class="note pTot"></span><button type="button" class="ghost danger pDel">Αφαίρεση</button></div>`;
   // Either box can be typed: the total for the field (usual) or the dose per στρέμμα; the other one follows.
@@ -1949,7 +1984,7 @@ function prodRow(p={}){const d=document.createElement('div');d.className='prod';
   am.addEventListener('input',()=>{d.dataset.lead='t';d._area()});ds.addEventListener('input',()=>{d.dataset.lead='d';d._area()});
   d.querySelector('.pType').addEventListener('change',e=>{const us=d.querySelector('.pUnit');if(!d.dataset.unitSet)us.value=e.target.value==='fert'?'κιλά':'ml'});
   d.querySelector('.pUnit').addEventListener('change',()=>{d.dataset.unitSet='1'});
-  const sync=()=>{const chem=d.querySelector('.pType').value==='chem';d.querySelectorAll('.pChemOnly').forEach(x=>x.hidden=!chem);
+  const sync=()=>{const chem=d.querySelector('.pType').value==='chem';d.querySelectorAll('.pChemOnly').forEach(x=>x.hidden=!chem);d.querySelectorAll('.pFertOnly').forEach(x=>x.hidden=chem);
     const f=S.fields.get($('#eField').value),ss=sprayStrNow();const u=d.querySelector('.pUnit').value;d.querySelector('.pDoseU').textContent=`Ανά στρέμμα (${u})`;
     const tot=num(am.value),dose=ss?tot/ss:0,pp=f?prodPerPlant({total:tot},ss,f):null;
     d.querySelector('.pTot').innerHTML=tot&&f&&ss?`<b>${esc(qtyTxt(tot,u))}</b> σε ${nf.format(ss)} στρ. = <b>${esc(qtyTxt(dose,u))}</b> ανά στρέμμα${pp?` · <b>${esc(qtyTxt(pp,u))}</b> ανά ${CROPS[f.crop].plant1} (${nf.format(Math.round(plantsOn(f,ss)))} ${CROPS[f.crop].plants})`:''}`:'';
@@ -2203,6 +2238,8 @@ function renderVeh(){const el=$('#vehBody');if(!el)return;if(document.activeElem
   ${ms.length?Object.entries(VTYPES).map(([k,t])=>{const list=ms.filter(m=>m.type===k);return list.length?`<h3 class="label">${t.many}</h3><div class="grid">${list.map(vehCardHtml).join('')}</div>`:''}).join(''):
    `<div class="card empty"><p>Πρόσθεσε τα οχήματα, τα παρελκόμενα και τα εργαλεία σου, όσα έχεις. Σε καθένα γράφεις συντηρήσεις, σέρβις, ζημιές, καύσιμα και λιπαντικά. Τα έξοδα μοιράζονται στα αγροτεμάχια ανά στρέμμα, όπως το πετρέλαιο, και εδώ βλέπεις πόσο κόστισε το καθένα.</p></div>`}`;
   labelCells(el);const ys=$('#vehYearSel');if(ys)ys.onchange=()=>{vehYear=+ys.value;renderVeh()}}
+function vehFuel(id){const m=S.extra.get(id);if(m?.fuel==='diesel'||m?.fuel==='fuel')return m.fuel;let best=null;
+  for(const e of S.entries.values())for(const l of e.lines||[])if((l.cat==='diesel'||l.cat==='fuel')&&(l.veh===id||e.veh?.id===id)&&(!best||e.date>best.date))best={date:e.date,cat:l.cat};return best?.cat||'diesel'}
 function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})}:{type};const t=vType(m);const f=$('#vForm');$('#vrForm').hidden=true;f.hidden=false;f.dataset.id=id||'';f.dataset.type=t;
   // Tools such as a chainsaw usually have no meter: «--», the default for a new tool.
   const mv=m.meter||(id||t!=='tool'?'hours':'none');
@@ -2211,6 +2248,7 @@ function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})
     <label class="f">Όνομα<input id="vName" required value="${esc(m.name||'')}" placeholder="π.χ. ${VTYPES[t].hint}"></label>
     ${id?`<label class="f">Είδος<select id="vType">${Object.entries(VTYPES).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x.name}</option>`).join('')}</select></label>`:''}
     ${t==='attach'?`<label class="f">Μπαίνει σε<select id="vOn">${vehOpts(m.on,['vehicle'])}</select></label>`:meterSel}
+    ${t==='attach'?'':`<label class="f">Καύσιμο<select id="vFuel"><option value="">--</option><option value="diesel"${m.fuel==='diesel'?' selected':''}>Πετρέλαιο (Diesel)</option><option value="fuel"${m.fuel==='fuel'?' selected':''}>Βενζίνα</option></select></label>`}
     <label class="f">Κόστος ανά ώρα (€)<input id="vRate" type="number" min="0" step="any" inputmode="decimal" value="${num(m.rate)||''}" placeholder="Προαιρετικά"></label>
     ${t==='attach'?'':`<label class="f" id="vEveryW"${mv==='none'?' hidden':''}><span id="vEveryU">Σέρβις κάθε (${mv==='km'?'χλμ.':'ώρες'})</span><input id="vEvery" type="number" min="0" step="any" inputmode="decimal" value="${num(m.every)||''}" placeholder="Προαιρετικά"></label>
     <label class="f">ή κάθε (μήνες)<input id="vMonths" type="number" min="0" step="1" inputmode="numeric" value="${num(m.everyMonths)||''}" placeholder="Προαιρετικά"></label>`}
@@ -2221,12 +2259,12 @@ function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})
   const ms=$('#vMeter');if(ms)ms.onchange=()=>{$('#vEveryU').textContent=`Σέρβις κάθε (${ms.value==='km'?'χλμ.':'ώρες'})`;$('#vEveryW').hidden=ms.value==='none';if(ms.value==='none')$('#vEvery').value=''};
   $('#vfForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#vName').value.trim();if(!name){toast('Γράψε όνομα');return}const old=id?S.extra.get(id):null;document.activeElement?.blur();
     const d={...(old||{}),kind:'machine',fieldId:'__mach',type:t,date:old?.date||today(),name,rate:num($('#vRate').value)||0,note:$('#vNote').value.trim(),createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
-    if(t==='attach'){d.on=$('#vOn').value||'';delete d.meter;d.every=0;d.everyMonths=0}else{d.meter=$('#vMeter').value;d.every=num($('#vEvery').value)||0;d.everyMonths=Math.round(num($('#vMonths').value))||0}
+    if(t==='attach'){d.on=$('#vOn').value||'';delete d.meter;delete d.fuel;d.every=0;d.everyMonths=0}else{d.fuel=$('#vFuel').value||'';d.meter=$('#vMeter').value;d.every=num($('#vEvery').value)||0;d.everyMonths=Math.round(num($('#vMonths').value))||0}
     if(t==='vehicle'){d.insEnd=$('#vIns').value||'';d.ktoEnd=$('#vKto').value||''}
     try{if(id)await db.doc('entries/'+id).set(d);else await db.collection('entries').add(d);f.hidden=true;toast(`Το «${name}» αποθηκεύτηκε`)}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code))}};
   f.scrollIntoView({behavior:'smooth',block:'start'});$('#vName').focus()}
 function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.veh||{id:vid,rec:rec||'service'};const m=S.extra.get(v.id);const f=$('#vrForm');$('#vForm').hidden=true;f.hidden=false;f.dataset.id=rid||'';
-  const l0=(e?.lines||[])[0]||{};const fuelCat=l0.cat==='fuel'?'fuel':'diesel';
+  const l0=(e?.lines||[])[0]||{};const fuelCat=e?(l0.cat==='fuel'?'fuel':'diesel'):vehFuel(v.id);
   f.innerHTML=`<h2>${rid?'Αλλαγή καταγραφής':'Νέα καταγραφή'}</h2><form id="vrfForm"><div class="fields">
     <label class="f">Όχημα / εργαλείο<select id="vrVeh" required>${vehOpts(v.id)}</select></label>
     <label class="f">Τι έγινε<select id="vrRec">${VREC.map(r=>`<option value="${r.id}"${r.id===v.rec?' selected':''}>${r.name}</option>`).join('')}</select></label>
@@ -2238,7 +2276,7 @@ function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.
     <label class="f vrMeter"><span id="vrMeterU">Μετρητής (${meterUnit(m)})</span><input id="vrMeter" type="number" min="0" step="any" inputmode="decimal" value="${num(v.meter)||''}" placeholder="Προαιρετικά"></label>
     <label class="f vrEnds">Ισχύει έως<input id="vrEnds" type="date" value="${esc(v.ends||'')}"></label>
     <label class="f">Συνεργείο / κατάστημα<input id="vrShop" list="partyNames" autocomplete="off" value="${esc(v.shop||'')}" placeholder="Προαιρετικά"></label>
-    <label class="f">Αρ. παραστατικού<input id="vrInv" value="${esc(e?.invoice||'')}" placeholder="Προαιρετικά"></label>
+    <label class="f">Αρ. παραστατικού ή ΜΑΡΚ<input id="vrInv" value="${esc(e?.invoice||'')}" placeholder="Προαιρετικά"></label>
     <label class="f" style="grid-column:1/-1">Περιγραφή<input id="vrNote" value="${esc(e?.note||'')}" placeholder="Προαιρετικά, π.χ. λάδια και φίλτρα, αλλαγή μαχαιριών"></label>
   </div><label class="check"><input type="checkbox" id="vrUnpaid"${e?.unpaid?' checked':''}> Δεν πληρώθηκε ακόμα</label>
   <div class="row"><button class="primary" type="submit">Αποθήκευση</button><button type="button" data-act="vrCancel">Ακύρωση</button></div></form>`;
@@ -2248,7 +2286,7 @@ function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.
   // Fuel: litres × price, or the € and the price give the litres (as in the entry form).
   let lead='q';const calc=()=>{const p=num($('#vrPrice').value);if(lead==='q'){if(p&&num($('#vrQty').value))$('#vrAmt').value=round2(num($('#vrQty').value)*p)}else if(p)$('#vrQty').value=num($('#vrAmt').value)?round2(num($('#vrAmt').value)/p):''};
   $('#vrQty').oninput=()=>{lead='q';if($('#vrRec').value==='fuel')calc()};$('#vrPrice').oninput=()=>{if($('#vrRec').value==='fuel')calc()};$('#vrAmt').oninput=()=>{lead='a';if($('#vrRec').value==='fuel')calc()};
-  $('#vrRec').onchange=sync;$('#vrVeh').onchange=sync;$('#vrFuelCat').onchange=()=>{$('#vrPrice').value='';sync();calc()};sync();
+  $('#vrRec').onchange=sync;$('#vrVeh').onchange=()=>{if(!rid){const fc=vehFuel($('#vrVeh').value);if(fc!==$('#vrFuelCat').value){$('#vrFuelCat').value=fc;$('#vrPrice').value=''}}sync();calc()};$('#vrFuelCat').onchange=()=>{$('#vrPrice').value='';sync();calc()};sync();
   $('#vrfForm').onsubmit=async ev=>{ev.preventDefault();const vid2=$('#vrVeh').value,r=$('#vrRec').value,date=$('#vrDate').value;if(!vid2){toast('Διάλεξε όχημα ή εργαλείο');return}if(!isDate(date)){toast('Γράψε ημερομηνία');return}
     const amt=Math.round(num($('#vrAmt').value)*100)/100,unpaid=$('#vrUnpaid').checked;let lines=[];
     if(r==='fuel'){const qty=num($('#vrQty').value),price=num($('#vrPrice').value),cat=$('#vrFuelCat').value;if(amt>0){if(cat==='diesel'&&!(qty>0)){toast('Γράψε τα λίτρα ή την τιμή λίτρου, για να μετρήσουν στο όριο του myDIESEL');return}lines=[{cat,qty:round2(qty),price,amount:amt}]}}
@@ -2278,9 +2316,10 @@ function debtsHtml(){const ds=debts(),ws=workerList().filter(w=>w.owed>0.004),wa
   const out=ds.filter(d=>d.e.kind!=='income'),inn=ds.filter(d=>d.e.kind==='income'),tot=a=>a.reduce((x,d)=>x+d.amt,0),wt=ws.reduce((x,w)=>x+w.owed,0);
   const row=d=>`<div class="rem"><span class="when">${fmtDate(d.e.date)}</span><button type="button" class="txt" data-act="logOpenE" data-arg="${d.ids[0]}" title="Άνοιγμα στο Ημερολόγιο">${d.e.party?`<b>${esc(d.e.party)}</b> · `:''}${esc(entryName(d.e))} · ${esc(d.fields.join(', '))}</button><span class="num">${money(d.amt)}${d.paid>0.004?`<small class="note"> από ${money(d.full)}</small>`:''}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" data-act="paid" data-arg="${d.ids.join(',')}">Πληρώθηκε</button>${d.e.kind!=='income'?`<button type="button" data-act="dpart" data-arg="${d.ids.join(',')}" title="Πληρωμή ενός μέρους">Μέρος</button>`:''}</span></div>`;
   const wrow=w=>`<div class="rem"><span class="when">Εργάτης</span><span class="txt"><b>${esc(w.name)}</b> · ${plural(r1(w.days),'μεροκάματο','μεροκάματα')}</span><span class="num">${money(w.owed)}</span><button type="button" data-act="dpay" data-arg="${esc(w.name)}">Πληρωμή</button></div>`;
+  const few=list=>list.length>5?list.slice(0,4).join('')+`<details class="dmore"><summary class="note">Δες όλες (${list.length})</summary>${list.slice(4).join('')}</details>`:list.join('');
   return `<div class="card" id="debtCard"><h2>Οφειλές</h2><div class="debtgrid">
-    <div><span class="label">Χρωστάς</span><span class="big neg">${money(tot(out)+wt)}</span>${out.map(row).join('')}${ws.map(wrow).join('')}${!out.length&&!ws.length?'<p class="note">Τίποτα.</p>':''}</div>
-    <div><span class="label">Σου χρωστάνε</span><span class="big pos">${money(tot(inn)-wa.reduce((x,w)=>x+w.owed,0))}</span>${inn.map(row).join('')}${wa.map(w=>`<div class="rem"><span class="when">Εργάτης</span><span class="txt"><b>${esc(w.name)}</b> · προκαταβολή</span><span class="num">${money(-w.owed)}</span><span></span></div>`).join('')}${!inn.length&&!wa.length?'<p class="note">Τίποτα.</p>':''}</div></div>
+    <div><span class="label">Χρωστάς</span><span class="big neg">${money(tot(out)+wt)}</span>${few([...out.map(row),...ws.map(wrow)])}${!out.length&&!ws.length?'<p class="note">Τίποτα.</p>':''}</div>
+    <div><span class="label">Σου χρωστάνε</span><span class="big pos">${money(tot(inn)-wa.reduce((x,w)=>x+w.owed,0))}</span>${few(inn.map(row))}${wa.map(w=>`<div class="rem"><span class="when">Εργάτης</span><span class="txt"><b>${esc(w.name)}</b> · προκαταβολή</span><span class="num">${money(-w.owed)}</span><span></span></div>`).join('')}${!inn.length&&!wa.length?'<p class="note">Τίποτα.</p>':''}</div></div>
     <form id="dpForm" class="fields" hidden><input type="hidden" id="dpWho"><input type="hidden" id="dpIds"><p class="note" style="flex-basis:100%;margin:0" id="dpTxt">Πληρωμή στον/στην <b id="dpWhoTxt"></b>. Δεν είναι νέο έξοδο, γιατί τα μεροκάματα μετράνε ήδη.</p><label class="f">Ποσό (€)<input id="dpAmt" type="number" min="0" step="any" inputmode="decimal" required></label><label class="f">Ημερομηνία<input id="dpDate" type="date" required></label><div class="row" style="align-self:end"><button class="primary" type="submit">Αποθήκευση πληρωμής</button><button type="button" data-act="dpCancel">Ακύρωση</button></div></form>
     <p class="note">Τα απλήρωτα μετράνε κανονικά στο κέρδος της χρονιάς τους. Εδώ φαίνεται μόνο τι μένει να πληρωθεί. Πάτα μια γραμμή για να τη δεις στο Ημερολόγιο.</p></div>`}
 
@@ -2293,17 +2332,19 @@ function reminders(){const out=[],td=today(),soon=addDays(td,30);
     const again=[...S.entries.values()].some(x=>x.fieldId===e.fieldId&&x.date>e.date&&(x.products||[]).some(q=>normWord(q.name||'')===normWord(p.name)));if(again)continue;
     const f=S.fields.get(e.fieldId);if(f&&!rentNow(f))out.push({date:due,txt:`Επανάληψη «${esc(p.name)}»${p.target?' για '+esc(p.target):''} · ${esc(f.name)}`})}
   for(const m of vehList()){
-    if(m.left!=null&&m.left<=Math.max(10,num(m.every)*0.1))out.push({date:td,early:true,txt:`Σέρβις «${esc(m.name)}»: ${m.left<=0?`πέρασε κατά ${nf.format(-m.left)} ${meterUnit(m)}`:`σε ${nf.format(m.left)} ${meterUnit(m)}`}`});
-    else if(m.dueDate)out.push({date:m.dueDate,txt:`Σέρβις «${esc(m.name)}» (κάθε ${plural(num(m.everyMonths),'μήνα','μήνες')})`});
-    if(isDate(m.insEnd))out.push({date:m.insEnd,txt:`Λήγει η ασφάλεια · ${esc(m.name)}`});
-    if(isDate(m.ktoEnd))out.push({date:m.ktoEnd,txt:`Λήγει το ΚΤΕΟ · ${esc(m.name)}`})}
+    if(m.left!=null&&m.left<=Math.max(10,num(m.every)*0.1))out.push({date:td,early:true,veh:m.id+'|service',txt:`Σέρβις «${esc(m.name)}»: ${m.left<=0?`πέρασε κατά ${nf.format(-m.left)} ${meterUnit(m)}`:`σε ${nf.format(m.left)} ${meterUnit(m)}`}`});
+    else if(m.dueDate)out.push({date:m.dueDate,veh:m.id+'|service',txt:`Σέρβις «${esc(m.name)}» (κάθε ${plural(num(m.everyMonths),'μήνα','μήνες')})`});
+    if(isDate(m.insEnd))out.push({date:m.insEnd,veh:m.id+'|ins',txt:`Λήγει η ασφάλεια · ${esc(m.name)}`});
+    if(isDate(m.ktoEnd))out.push({date:m.ktoEnd,veh:m.id+'|kteo',txt:`Λήγει το ΚΤΕΟ · ${esc(m.name)}`})}
   for(const f of S.fields.values())if(f.tenure==='rent'&&isDate(f.leaseEnd)&&f.leaseEnd<=addDays(td,90))out.push({date:f.leaseEnd,early:true,txt:`Λήγει το μισθωτήριο · ${esc(f.name)}`});
   for(const f of S.fields.values()){const r=rentNow(f);if(r&&isDate(r.to)&&r.to<=addDays(td,90))out.push({date:r.to,early:true,txt:`Λήγει η ενοικίαση${r.tenant?' σε '+esc(r.tenant):''} · ${esc(f.name)}`})}
+  {const ea=eaeDates();if(ea.end&&ea.end>=td&&ea.end<=addDays(td,30))out.push({date:ea.end,txt:'Λήγει η Ενιαία Αίτηση (ΕΑΕ / ΟΣΔΕ). Αν είναι απλοποιημένη, πρέπει να γίνει πλήρης.'});
+    if(ea.wd&&ea.wd>=td&&ea.wd<=addDays(td,14))out.push({date:ea.wd,txt:'Τελευταία μέρα για αλλαγές ή απόσυρση της Ενιαίας Αίτησης (ΕΑΕ)'})}
   // VAT refund of the special scheme: last year's sales, by 15 December.
   {const y=+td.slice(0,4)-1,o=vatYears().find(x=>x.y===y),dl=`${y+1}-12-15`;if(o&&o.refund>0&&td>=`${y+1}-09-01`&&td<=dl)out.push({date:dl,txt:`Αίτηση επιστροφής ΦΠΑ για τις πωλήσεις του ${y} (περίπου ${money(o.refund)}) στο myBusinessSupport`})}
   return out.filter(r=>r.early||r.date<=soon).sort((a,b)=>a.date.localeCompare(b.date))}
 function remindersHtml(){const rs=reminders(),td=today();if(!rs.length)return '';const late=rs.filter(r=>r.date<td),next=rs.filter(r=>r.date>=td);
-  const row=r=>`<div class="rem"><span class="when ${r.date<td?'late':''}">${r.date===td?'Σήμερα':fmtDate(r.date)}</span><span class="txt">${r.txt}</span>${r.own?`<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" data-act="remDone" data-arg="${r.id}">Έγινε</button><button type="button" data-act="remSnooze" data-arg="${r.id}" title="Μετάθεση μία εβδομάδα αργότερα">+7 μέρες</button></span>`:''}</div>`;
+  const row=r=>`<div class="rem"><span class="when ${r.date<td?'late':''}">${r.date===td?'Σήμερα':fmtDate(r.date)}</span><span class="txt">${r.txt}</span>${r.own?`<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" data-act="remDone" data-arg="${r.id}">Έγινε</button><button type="button" data-act="remSnooze" data-arg="${r.id}" title="Μετάθεση μία εβδομάδα αργότερα">+7 μέρες</button></span>`:r.veh?`<button type="button" data-act="remVeh" data-arg="${r.veh}">Έγινε, καταγραφή</button>`:''}</div>`;
   return `<div class="card" id="remCard"><h2>Χρειάζεται προσοχή</h2>${late.length?`<span class="label neg">Πέρασε η ημερομηνία</span><div class="rems">${late.map(row).join('')}</div>`:''}${next.length?`${late.length?'<span class="label">Επόμενες 30 ημέρες</span>':''}<div class="rems">${next.map(row).join('')}</div>`:''}</div>`}
 function bindReminders(){const f=$('#remForm');if(!f)return;f.onsubmit=async ev=>{ev.preventDefault();const date=$('#remDate').value,text=$('#remText').value.trim();if(!isDate(date)||!text){toast('Γράψε πότε και τι');return}document.activeElement?.blur();
   try{await db.collection('entries').add({kind:'note',fieldId:$('#remField').value||FARM,date,text,done:false,createdAt:Date.now(),updatedAt:Date.now()});toast('Η υπενθύμιση αποθηκεύτηκε')}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code))}}}
@@ -2350,11 +2391,11 @@ async function exportAcct(){if(typeof XLSX==='undefined'){toast('Η βιβλιο
   add(Object.entries(byB).map(([k,o])=>({'Αγοραστής':k,'Πωλήσεις':o.n,'Σύνολο (€)':r2(o.amt),'Με παραστατικό (€)':r2(o.doc),[`ΦΠΑ ${pct}% (€)`]:r2(o.doc*pct/100)})),'Ανά αγοραστή');
   add([...S.entries.values()].filter(e=>e.kind==='income'&&e.incomeKind==='subsidy'&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Αγροτεμάχιο':fname(e.fieldId),'Είδος':SUB_NAME[e.subsidyType]||'Άλλη','Ποσό (€)':r2(num(e.amount))})),'Επιδοτήσεις');
   add([...S.entries.values()].filter(e=>(e.kind==='income'&&e.incomeKind==='elga'||e.damage)&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Αγροτεμάχιο':fname(e.fieldId),'Τι':e.damage?'Ζημιά: '+(e.damage.cause||''):'Αποζημίωση','Ζημιά (%)':e.damage?num(e.damage.pct)||'':'','Αρ. δήλωσης':e.damage?.decl||e.decl||'','Ποσό (€)':e.damage?'':r2(num(e.amount))})),'ΕΛΓΑ');
-  add([...S.entries.values()].filter(e=>e.kind!=='income'&&e.invoice&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Αγροτεμάχιο':fname(e.fieldId),'Εργασία':e.task,'Αρ. παραστατικού':e.invoice,'Ποσό (€)':r2(entryCost(e))})),'Έξοδα με παραστατικό');
+  add([...S.entries.values()].filter(e=>e.kind!=='income'&&e.invoice&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Αγροτεμάχιο':fname(e.fieldId),'Εργασία':e.task,'Αρ. παραστατικού':e.invoice,'Ποσό (€)':r2((e.lines||[]).filter(l=>!l.fromStock).reduce((a,l)=>a+num(l.amount),0))})).filter(r=>r['Ποσό (€)']>0),'Έξοδα με παραστατικό');
   add([...S.extra.values()].filter(e=>e.kind==='stock'&&inY(e)).map(e=>({'Ημερομηνία':fmtDate(e.date),'Προϊόν':e.name,'Ποσότητα':num(e.qty),'Μονάδα':e.unit,'Κατάστημα':e.supplier||'','Αρ. παραστατικού':e.invoice||'','Ποσό (€)':r2(num(e.amount))})),'Αγορές αποθήκης');
   if(await saveFile(`Agrologio_logistis_${y}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])))toast('Το Excel αποθηκεύτηκε')}
 function readProds(){return [...$('#eProds').querySelectorAll('.prod')].map(d=>{const v=c=>d.querySelector(c).value.trim();const type=v('.pType');
-  const rp=Math.round(num(v('.pRep')));const total=num(v('.pAmt'));return {type,name:v('.pName'),active:v('.pActive'),dose:num(v('.pDose')),...(total>0?{total}:{}),unit:v('.pUnit'),target:v('.pTarget'),...(type==='chem'?{phi:Math.round(num(v('.pPhi'))),licence:v('.pLic')}:{}),...(rp?{repeat:rp}:{})}}).filter(p=>p.name||p.active)}
+  const rp=Math.round(num(v('.pRep')));const total=num(v('.pAmt'));return {type,name:v('.pName'),active:v('.pActive'),dose:num(v('.pDose')),...(total>0?{total}:{}),unit:v('.pUnit'),target:v('.pTarget'),...(type==='chem'?{phi:Math.round(num(v('.pPhi'))),licence:v('.pLic'),...(v('.pBbch')?{bbch:v('.pBbch')}:{})}:{}),...(type==='fert'&&v('.pNpk')?{npk:v('.pNpk')}:{}),...(rp?{repeat:rp}:{})}}).filter(p=>p.name||p.active)}
 // Suggestions from earlier entries, so a product is typed once.
 function fillLists(){const sw=new Set(),n=new Set(),a=new Set(),b=new Set(),dn=new Set(),pt=new Set(),wk=new Set();for(const e of S.entries.values()){for(const p of e.products||[]){if(p.name)n.add(p.name);if(p.active)a.add(p.active)}if(e.buyer){b.add(e.buyer);pt.add(e.buyer)}if(e.party)pt.add(e.party);if(e.damage?.decl)dn.add(e.damage.decl);if(e.sprayWho)sw.add(e.sprayWho);for(const l of e.lines||[])if(l.worker)wk.add(l.worker)}
   for(const e of S.extra.values()){if(e.kind==='stock'&&e.supplier)pt.add(e.supplier);if(e.kind==='wpay'&&e.worker)wk.add(e.worker)}
@@ -2364,11 +2405,16 @@ $('#addProd').onclick=()=>{addProd();$('#eProds').lastElementChild.querySelector
 function oilStockFor(fid,season,excludeId){let st=0,sold=0;for(const [id,e] of S.entries){if(e.fieldId!==fid||e.season!==season||(excludeId&&id===excludeId))continue;
   if(e.kind==='work'&&MILL.has(e.task))st+=num(e.storedKg);else if(e.kind==='income'&&e.incomeKind==='rentin')st+=num(e.qty);else if(e.kind==='income'&&e.incomeKind==='oil')sold+=num(e.qty)}return {stored:st,left:r1(st-sold)}}
 // Oil still stored at the mill for one crop year, all fields together, after the sales of single fields and of the whole farm.
-function oilLeftSeason(y,excludeId){let st=0,left=0;for(const [id,f] of S.fields){if(f.crop!=='olive')continue;const o=oilStockFor(id,y,excludeId);st+=o.stored;left+=o.left}
-  for(const [id,e] of S.entries)if(farmInc(e)&&e.incomeKind==='oil'&&e.season===y&&id!==excludeId)left-=num(e.qty);return {stored:st,left:r1(left)}}
+// The same rule as the Overview and Reports (stats): a farm sale takes oil of its year first, then of older years.
+function oilPool(excludeId){const rows=[];for(const [id,f] of S.fields){if(f.crop!=='olive')continue;for(const y of allSeasons()){const o=oilStockFor(id,y,excludeId);if(o.stored)rows.push({y,stored:o.stored,left:Math.max(0,o.left)})}}
+  const by=new Map();for(const [eid,e] of S.entries)if(eid!==excludeId&&farmInc(e)&&e.incomeKind==='oil'&&num(e.qty)>0)by.set(e.season,(by.get(e.season)||0)+num(e.qty));
+  for(const [y,q0] of [...by].sort((a,b)=>a[0]-b[0])){let q=q0;for(const list of [rows.filter(r=>r.y===y),rows.filter(r=>r.y<y)]){const tot=list.reduce((a,r)=>a+r.left,0);if(tot<=0||q<=0)continue;const k=Math.min(1,q/tot);for(const r of list)r.left-=r.left*k;q-=Math.min(q,tot)}}
+  return rows}
+function oilLeftSeason(y,excludeId){const rows=oilPool(excludeId),same=rows.filter(r=>r.y===y),old=rows.filter(r=>r.y<y),sum=(l,k)=>l.reduce((a,r)=>a+r[k],0);
+  return {stored:sum(same,'stored')+sum(old,'stored'),left:r1(sum(same,'left')+sum(old,'left')),same:r1(sum(same,'left')),older:r1(sum(old,'left'))}}
 function incomeHint(){const el=$('#iHint');if(!el)return;const k=$('#iKind').value,fid=$('#eField').value,f=S.fields.get(fid);
   if(fid===FARM){if(k!=='oil'){el.hidden=true;return}const y=+$('#eSeason').value;el.hidden=false;if(!y){el.textContent='Διάλεξε χρονιά, για να δεις πόσο λάδι είναι σε φύλαξη.';return}
-    const o=oilLeftSeason(y,editing?.id),q=num($('#iQty').value);el.innerHTML=o.stored?`Σε φύλαξη στο ελαιουργείο (όλα τα αγροτεμάχια, ${seasonName(y)}): <b>${nf.format(o.left)} κιλά</b>${q?` · μετά την πώληση μένουν <b class="${o.left-q<0?'neg':''}">${nf.format(r1(o.left-q))} κιλά</b>`:''}.`:`Δεν υπάρχει λάδι σε φύλαξη για τη χρονιά ${seasonName(y)}.`;return}
+    const o=oilLeftSeason(y,editing?.id),q=num($('#iQty').value);el.innerHTML=o.stored?`Σε φύλαξη στο ελαιουργείο (όλα τα αγροτεμάχια, ${seasonName(y)}${o.older>0.05?`, μαζί με ${nf.format(o.older)} κιλά παλιότερων χρονιών`:''}): <b>${nf.format(Math.max(0,o.left))} κιλά</b>${q?` · μετά την πώληση μένουν <b class="${o.left-q<0?'neg':''}">${nf.format(r1(o.left-q))} κιλά</b>`:''}.`:`Δεν υπάρχει λάδι σε φύλαξη για τη χρονιά ${seasonName(y)}.`;return}
   if(k!=='oil'||!f){el.hidden=true;return}const season=+$('#eSeason').value,o=oilStockFor(fid,season,editing?.id),q=num($('#iQty').value);
   const pr=num($('#iPrice').value);
   el.hidden=false;el.innerHTML=(o.stored?`Σε φύλαξη στο ελαιουργείο (${esc(f.name)}, ${seasonName(season,f.crop)}): <b>${nf.format(o.left)} κιλά</b>${q?` · μετά την πώληση μένουν <b class="${o.left-q<0?'neg':''}">${nf.format(r1(o.left-q))} κιλά</b>`:''}.`:`Δεν υπάρχει λάδι σε φύλαξη για αυτό το αγροτεμάχιο και χρονιά.`)+(q&&pr?` Τιμή ${eur2.format(pr)} / κιλό.`:'')}
@@ -2424,6 +2470,8 @@ function calcLines(){let t=0;[...$('#eLines').children].forEach(el=>{const cat=e
 function resetEntry(fid,keepDate){editing=null;$('#eYearPick').innerHTML='';seasonTouched=false;incomeLead='amount';$('#entryTitle').textContent='Νέα καταχώριση';$('#eDelete').hidden=true;$('#eDelete').textContent='Διαγραφή';delete $('#eDelete').dataset.sure;
   $('#entryForm').reset();photosLoad([]);$('#eDate').value=keepDate||today();$('#eField').value=fid&&(S.fields.has(fid)||fid===FARM)?fid:'';$('#eLines').innerHTML='';$('#eProds').innerHTML='';$('#eTask').innerHTML='';fillLists();syncEntryForm(true);addLine(defaultLine());setKind('work')}
 function newEntry(fid){resetEntry(fid);go('entry')}
+// Lines shown in the form: store lines (fromStock) are left out, because saving works them out again from the products.
+function formLines(e,blank){const ls=(e.lines||[]).filter(l=>!l.fromStock);if(!ls.length)return [blank];return e.unpaid&&!ls.some(l=>l.owe)?ls.map(l=>({...l,owe:owedLine(l)})):ls}
 function editEntry(id){let e=S.entries.get(id);if(!e)return;if(e.veh){go('veh');vehRecOpen(e.veh.id,id);return}if(e.task==='Μεταφορά στο ελαιοτριβείο')e={...e,task:'Μεταφορά στο ελαιουργείο'};editing={id,...e};seasonTouched=true;
   $('#entryTitle').textContent='Αλλαγή καταχώρισης';$('#eDelete').hidden=false;
   $('#eField').value=e.fieldId;$('#eDate').value=e.date;$('#eNote').value=e.note||'';kind=e.kind==='income'?'income':'work';$('#eProds').innerHTML='';fillLists();$('#sStr').value=e.sprayStr??'';$('#sWho').value=e.sprayWho||'';$('#sTime').value=e.sprayTime||'';(e.products||[]).forEach(addProd);
@@ -2431,9 +2479,9 @@ function editEntry(id){let e=S.entries.get(id);if(!e)return;if(e.veh){go('veh');
   $('#iSubType').value=e.subsidyType||'basic';$('#iDecl').value=e.decl||'';photosLoad(e.photos);$('#eUnpaid').checked=!!e.unpaid;$('#eParty').value=e.party||'';
   $('#kindWork').setAttribute('aria-pressed',kind==='work');$('#kindIncome').setAttribute('aria-pressed',kind==='income');$('#workPart').hidden=kind!=='work';$('#incomePart').hidden=kind!=='income';
   syncEntryForm(false);
-  if(e.kind==='farm'){scopeOptions(e.scope||'all');$('#eYearPick').innerHTML='';syncYearPick();const ft=['Αγορά πετρελαίου','Άλλο κοινό έξοδο'];$('#eTask').value=ft.includes(e.task)?e.task:'__other';$('#eTaskOther').value=ft.includes(e.task)?'':e.task;syncTask();$('#eLines').innerHTML='';(e.lines?.length?(e.unpaid&&!e.lines.some(l=>l.owe)?e.lines.map(l=>({...l,owe:owedLine(l)})):e.lines):[{cat:'diesel'}]).forEach(addLine)}
+  if(e.kind==='farm'){scopeOptions(e.scope||'all');$('#eYearPick').innerHTML='';syncYearPick();const ft=['Αγορά πετρελαίου','Άλλο κοινό έξοδο'];$('#eTask').value=ft.includes(e.task)?e.task:'__other';$('#eTaskOther').value=ft.includes(e.task)?'':e.task;syncTask();$('#eLines').innerHTML='';formLines(e,{cat:'diesel'}).forEach(addLine)}
   else if(e.kind==='work'){const f=S.fields.get(e.fieldId);const known=[...tasksFor(f.crop),...COMMON_TASKS].includes(e.task);$('#eTask').value=known?e.task:'__other';$('#eTaskOther').value=known?'':e.task;syncTask();
-    $('#eLines').innerHTML='';(e.lines?.length?(e.unpaid&&!e.lines.some(l=>l.owe)?e.lines.map(l=>({...l,owe:owedLine(l)})):e.lines):[{}]).forEach(addLine);$('#eKgFruit').value=e.kgFruit||'';$('#eSacks').value=e.sacks||'';$('#eSackKg').value=e.sackKg||'';$('#eKgOil').value=e.kgOil||'';$('#eHarvestDone').checked=!!e.harvestDone;
+    $('#eLines').innerHTML='';formLines(e,{}).forEach(addLine);$('#eKgFruit').value=e.kgFruit||'';$('#eSacks').value=e.sacks||'';$('#eSackKg').value=e.sackKg||'';$('#eKgOil').value=e.kgOil||'';$('#eHarvestDone').checked=!!e.harvestDone;
     {const g=MILL.has(e.task)&&e.millGroup,v=(k,gk)=>g?g[gk]:e[k];$('#mKgFruit').value=MILL.has(e.task)?v('kgFruit','fruit')||'':'';$('#mKgOil').value=MILL.has(e.task)?v('kgOil','oil')||'':'';$('#mKept').value=v('millKeptKg','kept')?String(v('millKeptKg','kept')).replace('.',','):'';$('#mHome').value=v('homeKg','home')||''}syncTask()}
   else{$('#iKind').value=e.incomeKind;$('#iUnit').value=incUnit(e);$('#iProd').value=e.product||'';$('#iQty').value=e.qty||'';$('#iPrice').value=e.price||'';$('#iAmount').value=e.amount||'';$('#iBuyer').value=e.buyer||'';$('#iInvoice').value=e.invoice||'';incomeLead='amount';syncIncome()}
   go('entry')}
@@ -2479,7 +2527,7 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
       Object.assign(d,{kgFruit:num($('#mKgFruit').value),kgOil:oil,millKeptKg:kept,millPct:millPct()||null,homeKg:home,storedKg:r1(oil-kept-home)})}}
   else{const k=INC[$('#iKind').value],fq=farmQty(),kg=k.unit==='κιλά'||fq;let amount=num($('#iAmount').value);const qty=num($('#iQty').value),price=num($('#iPrice').value);if(kg&&!amount)amount=Math.round(qty*price*100)/100;let pr=price;if(kg&&qty&&amount)pr=Math.round(amount/qty*1000)/1000;
     if(!amount&&!(k.id==='rentin'&&qty)){toast(k.id==='rentin'?'Βάλε ποσό ή κιλά λαδιού':'Βάλε ποσό ή κιλά και τιμή');return}
-    if(k.id==='oil'&&qty&&fid===FARM){const o=oilLeftSeason(base.season,editing?.id);if(o.stored&&qty>o.left+1e-9&&!confirm(`Πουλάς ${nf.format(qty)} κιλά, αλλά σε φύλαξη για τη χρονιά ${seasonName(base.season)} υπάρχουν ${nf.format(Math.max(0,o.left))} κιλά.\n\nΝα αποθηκευτεί έτσι;`))return}
+    if(k.id==='oil'&&qty&&fid===FARM){const o=oilLeftSeason(base.season,editing?.id);if(!o.stored&&!editing&&!confirm(`Δεν υπάρχει λάδι σε φύλαξη για τη χρονιά ${seasonName(base.season)} (ούτε από παλιότερες χρονιές). Ίσως διάλεξες λάθος χρονιά.\n\nΝα αποθηκευτεί η πώληση έτσι;`))return;if(o.stored&&qty>o.left+1e-9&&!confirm(`Πουλάς ${nf.format(qty)} κιλά, αλλά σε φύλαξη για τη χρονιά ${seasonName(base.season)} υπάρχουν ${nf.format(Math.max(0,o.left))} κιλά.\n\nΝα αποθηκευτεί έτσι;`))return}
     else if(k.id==='oil'&&qty){const o=oilStockFor(fid,base.season,editing?.id);if(!o.stored&&!editing&&!confirm(`Δεν υπάρχει Άλεση για τη χρονιά ${seasonName(base.season,'olive')} σε αυτό το αγροτεμάχιο, άρα δεν φαίνεται από πού βγαίνει το λάδι.\n\nΝα αποθηκευτεί η πώληση έτσι;`))return;if(o.stored&&qty>o.left+1e-9&&!confirm(`Πουλάς ${nf.format(qty)} κιλά, αλλά σε φύλαξη για αυτή τη χρονιά υπάρχουν ${nf.format(Math.max(0,o.left))} κιλά.\n\nΝα αποθηκευτεί έτσι;`))return}
     d={...base,incomeKind:k.id,qty:kg||k.id==='rentin'?qty:0,price:kg?pr:0,amount};if(fq){if($('#iUnit').value!=='κιλά')d.unit=$('#iUnit').value;const pn=$('#iProd').value.trim();if(pn)d.product=pn}if(SALE_KINDS.has(k.id)){d.buyer=$('#iBuyer').value.trim();d.invoice=$('#iInvoice').value.trim()}
     if(k.id==='subsidy')d.subsidyType=$('#iSubType').value;if(k.id==='elga')d.decl=$('#iDecl').value.trim()}
@@ -2487,9 +2535,14 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
   if([...$('#eLines').children].some(el=>el.querySelector('.lc').value==='machine'&&num(el.querySelector('.lq').value)>0&&!el.querySelector('.lm').value)&&!$('#eCostBlock').hidden){toast('Διάλεξε ποιο μηχάνημα δούλεψε');return}
   if(!$('#payPart').hidden&&$('#eUnpaid').checked&&d.kind!=='income'&&(d.lines||[]).some(owedLine)&&!d.lines.some(l=>l.owe)){toast('Τσέκαρε στα έξοδα ποια γραμμή χρωστάς');return}
   if(!$('#payPart').hidden&&$('#eUnpaid').checked){d.unpaid=true;const pt=$('#eParty').value.trim()||d.buyer||'';if(pt)d.party=pt}else if(editing?.paidDate)d.paidDate=editing.paidDate;
+  if(d.unpaid&&editing?.paidParts?.length)d.paidParts=editing.paidParts;
+  if(editing?.group&&!editing.millGroup&&d.kind!=='farm')d.group=editing.group;
   // Day wages owed to a person: better on the worker's card (wages pile up and are paid later), so offer to write the name there.
   if(d.unpaid&&d.kind!=='income'&&d.party){const ow=(d.lines||[]).filter(l=>l.owe);if(ow.length&&ow.every(l=>l.cat==='labor'&&!l.worker)){const known=workerList().some(w=>normWord(w.name)===normWord(d.party));
     if(confirm(`${known?`Ο/Η «${d.party}» είναι στους εργάτες.`:`Είναι ο/η «${d.party}» εργάτης;`} Να γραφτεί το όνομα στα μεροκάματα;\n\nΈτσι τα μεροκάματα φαίνονται στην κάρτα του εργάτη μέχρι να πατήσεις «Πληρωμή». (Άκυρο: μένει όπως το έγραψες)`)){for(const l of ow){l.worker=d.party;delete l.owe}if(!d.lines.some(l=>l.owe)){delete d.unpaid;delete d.party}}}}
+  // A change of money or kilos in a finished year changes that year's figures: ask once.
+  if(editing&&fid!==FARM&&d.kind!=='farm'&&closedSeasons(fid).includes(d.season)){const k=e=>[Math.round(entryCost(e)*100),num(e.kgFruit),num(e.kgOil),num(e.amount),num(e.qty)].join('|');
+    if(k(d)!==k(editing)&&!confirm(`Η χρονιά ${seasonName(d.season,S.fields.get(fid)?.crop)} έχει ολοκληρωθεί. Η αλλαγή θα αλλάξει τα νούμερά της (κέρδος, κιλά, απόδοση).\n\nΝα αποθηκευτεί;`))return}
   // Photos: new ones are written first, removed ones deleted after the entry is saved.
   try{for(const ph of ePhotos)if(ph.isNew){await db.doc('photos/'+ph.id).set({data:ph.data,name:ph.name||'',createdAt:Date.now()});ph.isNew=false}}catch(e){toast('Δεν αποθηκεύτηκε η φωτογραφία: '+(e.message||e.code));return}
   if(ePhotos.length||editing?.photos?.length)d.photos=ePhotos.map(p=>p.id);
@@ -2500,8 +2553,8 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
       function x0(i){return sh[i].share}
       const mg=jids.length>1?{ids:jids,fruit:d.kgFruit,oil:d.kgOil,kept:d.millKeptKg,home:d.homeKg}:null;
       const olds=editing?.millGroup?[...S.entries].filter(([,e])=>e.group===editing.group&&MILL.has(e.task)):[];
-      const ops=sh.map((x,i)=>{const kept=i?0:d.millKeptKg,home=i?0:d.homeKg,oil=part(d.kgOil,i),first=!i;const old=olds.find(([,e])=>e.fieldId===x.id);
-        const data={...d,fieldId:x.id,season:x.id===fid?d.season:(harvestSeasonAt(x.id,d.date)??(old?old[1].season:workSeason(x.id,d.date))),kgFruit:part(d.kgFruit,i),kgOil:oil,millKeptKg:kept,homeKg:home,storedKg:first?d.storedKg:0,...(x.id===fid||!d.photos?{}:{photos:[]}),createdAt:old?.[1].createdAt||Date.now()+i};
+      const ops=sh.map((x,i)=>{const oil=part(d.kgOil,i),kept=Math.min(oil,part(d.millKeptKg,i)),home=Math.min(oil-kept,part(d.homeKg,i));const old=olds.find(([,e])=>e.fieldId===x.id);
+        const data={...d,fieldId:x.id,season:x.id===fid?d.season:millSeason(x.id,d.date,old?.[1]),kgFruit:part(d.kgFruit,i),kgOil:oil,millKeptKg:kept,homeKg:home,storedKg:r1(oil-kept-home),...(x.id===fid||!d.photos?{}:{photos:[]}),createdAt:old?.[1].createdAt||Date.now()+i};
         if(mg){data.group=group;data.millGroup=mg}else{delete data.group;delete data.millGroup}
         return {c:'entries',id:old?old[0]:(x.id===fid&&editing?editing.id:null),data}});
       const keep=new Set(ops.map(o=>o.id).filter(Boolean));
@@ -2513,7 +2566,7 @@ async function saveEntry(ev){ev.preventDefault();if(!db)return;const fid=$('#eFi
   if(mf.length){$('#eSave').disabled=true;
     try{const ids=[fid,...mf],split=$('#mfMode').value==='split',group=Date.now().toString(36);
       const scale=(l,k)=>{if(k===1)return {...l};const o={...l,amount:Math.round(l.amount*k*100)/100};if(l.qty)o.qty=Math.round(l.qty*k*1000)/1000;return o};
-      const ops=mfShares(ids).map((x,i)=>({c:'entries',id:null,data:{...d,...(x.id===fid||!d.photos?{}:{photos:[]}),fieldId:x.id,season:x.id===fid?d.season:workSeason(x.id,d.date),...(d.harvestDone?{fieldStr:num(S.fields.get(x.id)?.stremmata)}:{}),lines:d.lines.map(l=>l.fromStock?scale(l,d.sprayStr?num(S.fields.get(x.id)?.stremmata)/d.sprayStr:1):scale(l,split?x.share:1)),...(d.sprayStr!=null&&x.id!==fid?{sprayStr:num(S.fields.get(x.id)?.stremmata)}:{}),...(d.products&&x.id!==fid?{products:d.products.map(({total,...p})=>p)}:{}),group,createdAt:Date.now()+i}}));
+      const ops=mfShares(ids).map((x,i)=>({c:'entries',id:null,data:{...d,...(x.id===fid||!d.photos?{}:{photos:[]}),fieldId:x.id,season:x.id===fid?d.season:workSeason(x.id,d.date),...(d.harvestDone?{fieldStr:num(S.fields.get(x.id)?.stremmata)}:{}),lines:d.lines.map(l=>l.fromStock?scale(l,x.id!==fid&&d.sprayStr?num(S.fields.get(x.id)?.stremmata)/d.sprayStr:1):scale(l,split?x.share:1)),...(d.sprayStr!=null&&x.id!==fid?{sprayStr:num(S.fields.get(x.id)?.stremmata)}:{}),...(d.products&&x.id!==fid?{products:d.products.map(({total,...p})=>p)}:{}),group,createdAt:Date.now()+i}}));
       // Rounding: the cents left over go to the first field, so the parts add up to what was written.
       if(split)d.lines.forEach((l,j)=>{if(l.fromStock)return;const sum=ops.reduce((a,o)=>a+o.data.lines[j].amount,0);ops[0].data.lines[j].amount=Math.round((ops[0].data.lines[j].amount+l.amount-sum)*100)/100});
       await writeMany(ops);toast(`Καταχωρίστηκε σε ${ids.length} αγροτεμάχια`);resetEntry(null,d.date);renderEntrySummary()}
@@ -2533,7 +2586,8 @@ async function deleteEntry(e){const b=e.target;if(!editing)return;if(!b.dataset.
   await db.doc('entries/'+id).delete();toast('Η καταχώριση διαγράφηκε',restoreEntry(id,old));resetEntry();go('log')}
 // Extra question when a delete changes other numbers: a closed harvest, or a milling whose oil was already sold.
 function confirmDelete(e){if(e.harvestDone&&!confirm(reopenWarn(e)))return false;
-  if(MILL.has(e.task)){const sold=[...S.entries.values()].filter(x=>x.kind==='income'&&x.incomeKind==='oil'&&x.fieldId===e.fieldId&&x.season===e.season).length;
+  if((e.products||[]).some(p=>p.type==='chem')&&e.date>=addDays(today(),-3*365)&&!confirm('Αυτή η καταχώριση είναι στο βιβλίο ψεκασμών. Τα στοιχεία των φυτοφαρμάκων πρέπει να φυλάγονται 3 χρόνια.\n\nΝα διαγραφεί;'))return false;
+  if(MILL.has(e.task)){const sold=[...S.entries.values()].filter(x=>x.kind==='income'&&x.incomeKind==='oil'&&(x.fieldId===e.fieldId||x.fieldId===FARM)&&x.season===e.season).length;
     if(sold&&!confirm(`Από αυτή την Άλεση έχουν καταχωριστεί ${sold===1?'1 πώληση':sold+' πωλήσεις'} λαδιού. Οι πωλήσεις μένουν, αλλά δεν θα υπάρχει λάδι σε φύλαξη για αυτές. Να διαγραφεί;`))return false}
   return true}
 // «Επανάληψη»: the same task, cost lines and note as a new entry dated today; only what differs needs changing.
@@ -2541,6 +2595,7 @@ function repeatEntry(id){if(S.entries.get(id)?.veh){const v=S.entries.get(id).ve
   editing=null;seasonTouched=false;photosLoad([]);$('#entryTitle').textContent='Νέα καταχώριση (επανάληψη)';$('#eDelete').hidden=true;
   // A new copy starts paid, with no one owed and no document number of its own.
   $('#eUnpaid').checked=false;$('#eParty').value='';$('#eInvoice').value='';[...$('#eLines').querySelectorAll('.lo')].forEach(x=>x.checked=false);
+  $('#eHarvestDone').checked=false;['#eKgFruit','#eKgOil','#eSacks','#mKgFruit','#mKgOil','#mKept','#mHome'].forEach(s=>$(s).value='');$('#eYearPick').innerHTML='';
   $('#eDate').value=today();syncEntryForm(true);
   if(e.kind==='income'){$('#iQty').value='';$('#iAmount').value='';$('#iInvoice').value='';incomeHint()}
   toast('Αντιγράφηκε με σημερινή ημερομηνία. Άλλαξε ό,τι διαφέρει και πάτα Αποθήκευση.')}
@@ -2550,18 +2605,25 @@ function logFor(fid){openLogWith({field:fid})}
 // Excel dates as plain day numbers (no time part, no time-zone drift).
 const xDate=d=>{if(!d)return '';const [y,m,dd]=d.split('-').map(Number);return (Date.UTC(y,m-1,dd)-Date.UTC(1899,11,30))/864e5};
 const xSeason=(fid,y)=>{const f=S.fields.get(fid);return f&&Number.isFinite(+y)?seasonName(+y,f.crop):''};
-async function exportXlsx(){if(typeof XLSX==='undefined'){toast('Η βιβλιοθήκη Excel δεν φόρτωσε');return}
+async function exportXlsx(){if(typeof XLSX==='undefined'){toast('Η βιβλιοθήκη Excel δεν φόρτωσε');return}if(!S.fields.size&&!S.entries.size){toast('Δεν υπάρχουν στοιχεία για εξαγωγή');return}
   const wb=XLSX.utils.book_new();const fname=id=>id===FARM?'Όλο το κτήμα (κατανομή ανά στρέμμα)':S.fields.get(id)?.name||'';
-  const rep=stats().sort((a,b)=>b.season-a.season).map(s=>{const f=S.fields.get(s.fieldId);const r={'Χρονιά':seasonName(s.season,f.crop),'Αγροτεμάχιο':f.name,'Καλλιέργεια':CROPS[f.crop].name,'Στρέμματα':s.stremmata,'Δέντρα / κλήματα':num(f.plants),'Κατάσταση':s.rented?'Νοικιασμένο':s.closed?'Ολοκληρώθηκε':'Σε εξέλιξη',
+  const sts=stats().sort((a,b)=>b.season-a.season),rep=sts.map(s=>{const f=S.fields.get(s.fieldId);const r={'Χρονιά':seasonName(s.season,f.crop),'Αγροτεμάχιο':f.name,'Καλλιέργεια':CROPS[f.crop].name,'Στρέμματα':s.stremmata,'Δέντρα / κλήματα':num(f.plants),'Κατάσταση':s.rented?'Νοικιασμένο':s.closed?'Ολοκληρώθηκε':S.fields.get(s.fieldId)?.crop==='none'?'Χωρίς καλλιέργεια':'Σε εξέλιξη',
     'Έξοδα (€)':round2(s.cost),'Κοινά έξοδα, μερίδιο (€)':round2(s.shared),'Οικογενειακή εργασία (€)':round2(s.family),'Πωλήσεις (€)':round2(s.sales),'Άλλα έσοδα (€)':round2(s.otherInc),'Επιδότηση (€)':round2(s.subsidy),'Επιδότηση εκτίμηση;':s.subsidyIsEst?'Ναι':'Όχι','Εκτίμηση επιδότησης (€)':round2(s.subsidyPart||s.subsidyEst),'Καθαρό κέρδος (€)':round2(s.net),
-    'Κέρδος / στρέμμα (€)':s.perStr!=null?round2(s.perStr):'','Κέρδος / δέντρο ή κλήμα (€)':s.perPlant!=null?round2(s.perPlant):'','Κόστος / κιλό (€)':s.costPerKg!=null?Math.round(s.costPerKg*1000)/1000:'','Τιμή χωρίς ζημιά (€/κιλό)':s.breakEven!=null?Math.round(s.breakEven*1000)/1000:'','Κιλά καρπού':s.kgFruit,'Κιλά λαδιού':s.kgOil,'Κιλά από':f.crop==='vine'?(s.kgFruit?'Συγκομιδή (εκτίμηση)':''):f.crop!=='olive'?'':(s.mFruit||s.mOil)?'Άλεση':(s.kgFruit||s.kgOil)?'Συγκομιδή (εκτίμηση)':'','Κράτηση ελαιουργείου (κιλά)':s.millKept,'Για το σπίτι (κιλά)':s.home,'Σε φύλαξη (κιλά)':s.stored,'Λάδι που πουλήθηκε (κιλά)':s.oilSoldKg,'Μέση τιμή λαδιού (€/κιλό)':s.oilAvg!=null?Math.round(s.oilAvg*1000)/1000:'','Απόθεμα λαδιού (κιλά)':s.oilStock};
+    'Κέρδος / στρέμμα (€)':s.perStr!=null?round2(s.perStr):'','Κέρδος / δέντρο ή κλήμα (€)':s.perPlant!=null?round2(s.perPlant):'','Κόστος / κιλό (€)':s.costPerKg!=null?Math.round(s.costPerKg*1000)/1000:'','Τιμή χωρίς ζημιά (€/κιλό)':s.breakEven!=null?Math.round(s.breakEven*1000)/1000:'','Κιλά καρπού':s.kgFruit,'Κιλά λαδιού':s.kgOil,'Κιλά από':f.crop==='vine'?(s.kgFruit?'Συγκομιδή (εκτίμηση)':''):f.crop!=='olive'?'':(s.mFruit||s.mOil)?'Άλεση':(s.kgFruit||s.kgOil)?'Συγκομιδή (εκτίμηση)':'','Κράτηση ελαιουργείου (κιλά)':s.millKept,'Για το σπίτι (κιλά)':s.home,'Σε φύλαξη (κιλά)':s.stored,'Λάδι που πουλήθηκε (κιλά)':s.oilSoldKg,'Λάδι από πωλήσεις κτήματος (κιλά)':s.farmSoldKg?r1(s.farmSoldKg):'','Μέση τιμή λαδιού (€/κιλό)':s.oilAvg!=null?Math.round(s.oilAvg*1000)/1000:'','Απόθεμα λαδιού (κιλά)':s.oilStock};
     for(const c of CATS)r[c.name+' (€)']=round2(s.byCat[c.id]||0);return r});
+  // Sales for the whole farm are in no field: one row per year for them and the farm total of that year (as in Reports and the PDF).
+  {const fy=[...S.entries.values()].filter(farmInc);if(fy.length){const ys=[...new Set([...sts.map(s=>s.season),...fy.map(e=>e.season)])].sort((a,b)=>b-a),out=[];let i=0;
+    for(const y of ys){const ss=[];while(i<sts.length&&sts[i].season===y){ss.push(sts[i]);out.push(rep[i++])}const fsl=fy.filter(e=>e.season===y);if(!fsl.length)continue;
+      const inc=fsl.reduce((a,e)=>a+num(e.amount),0);
+      out.push({'Χρονιά':seasonName(y),'Αγροτεμάχιο':'Πωλήσεις για όλο το κτήμα','Πωλήσεις (€)':round2(inc),'Καθαρό κέρδος (€)':round2(inc)},
+        {'Χρονιά':seasonName(y),'Αγροτεμάχιο':'Σύνολο κτήματος','Έξοδα (€)':round2(ss.reduce((a,s)=>a+s.cost,0)),'Πωλήσεις (€)':round2(ss.reduce((a,s)=>a+s.sales,0)+inc),'Καθαρό κέρδος (€)':round2(ss.reduce((a,s)=>a+s.net,0)+inc)})}
+    while(i<sts.length)out.push(rep[i++]);rep.splice(0,rep.length,...out)}}
   const work=[],inc=[];for(const e of entriesSorted()){if(!S.fields.has(e.fieldId)&&e.kind!=='farm'&&!farmInc(e))continue;
     if(e.kind!=='income'){const ls=e.lines?.length?e.lines:[{}];for(const l of ls)work.push({'Ημερομηνία':xDate(e.date),'Αγροτεμάχιο':e.kind==='farm'?`Κοινό έξοδο · ${SCOPES[e.scope]||SCOPES.all}`:fname(e.fieldId),'Χρονιά':e.kind==='farm'?'':xSeason(e.fieldId,e.season),'Εργασία':e.task,'Κατηγορία':CAT[l.cat]?.name||'','Ποσότητα':l.qty||'','Μονάδα':CAT[l.cat]?.unit||'','Τιμή (€)':l.price||'','Ποσό (€)':l.amount||0,'Εργάτης / μηχάνημα':l.worker||(l.machine?S.extra.get(l.machine)?.name||'':''),'Απλήρωτο':e.unpaid?'Ναι':'','Σε ποιον':e.party||'','Κιλά καρπού':e.kgFruit||'','Κιλά λαδιού':e.kgOil||'','Κράτηση ελαιουργείου (κιλά)':e.millKeptKg||'','Για το σπίτι (κιλά)':e.homeKg||'','Σε φύλαξη (κιλά)':MILL.has(e.task)?e.storedKg||0:'','Τέλος συγκομιδής':e.harvestDone?'Ναι':'','Σημείωση':e.note||''})}
     else inc.push({'Ημερομηνία':xDate(e.date),'Αγροτεμάχιο':farmInc(e)?'Όλο το κτήμα (πώληση, χωρίς κατανομή)':fname(e.fieldId),'Χρονιά':farmInc(e)?seasonName(e.season):xSeason(e.fieldId,e.season),'Είδος':entryName(e),'Ποσότητα':e.qty||'','Μονάδα':e.qty?incUnit(e):'','Τιμή ανά μονάδα (€)':e.price||'','Ποσό (€)':e.amount||0,'Αγοραστής':e.buyer||'','Παραστατικό':e.invoice||'','Απλήρωτο':e.unpaid?'Ναι':'','Σημείωση':e.note||''})}
   const fl=fieldsSorted().map(f=>{const p=fieldPoint(f);return {'Αγροτεμάχιο':f.name,'Καλλιέργεια':CROPS[f.crop].name,'Στρέμματα':num(f.stremmata),'Δέντρα / κλήματα':num(f.plants),'Ποικιλία':f.variety||'','Αρδευόμενο':f.irrigated?'Ναι':'Όχι','Γεωγρ. πλάτος':p?+p[1].toFixed(6):'','Γεωγρ. μήκος':p?+p[0].toFixed(6):'','Σημειώσεις':f.notes||''}});
   // Empty cells stay truly empty (not text), so sums and filters in Excel work; columns as wide as their content.
-  const add=(rows,name)=>{if(!rows.length)rows=[{'':'Χωρίς στοιχεία'}];const keys=Object.keys(rows[0]);
+  const add=(rows,name)=>{if(!rows.length)rows=[{'':'Χωρίς στοιχεία'}];const keys=[...new Set(rows.flatMap(r=>Object.keys(r)))];
     const ws=XLSX.utils.json_to_sheet(rows.map(r=>Object.fromEntries(Object.entries(r).filter(([,v])=>v!==''&&v!=null))),{header:keys});
     const di=keys.indexOf('Ημερομηνία');if(di>=0)for(let r=1;r<=rows.length;r++){const c=ws[XLSX.utils.encode_cell({r,c:di})];if(c&&c.t==='n')c.z='dd/mm/yyyy'}
     ws['!cols']=keys.map(k=>({wch:Math.max(10,Math.min(40,Math.max(k.length,...rows.map(r=>k==='Ημερομηνία'?10:String(r[k]??'').length))+2))}));XLSX.utils.book_append_sheet(wb,ws,name)};
@@ -2589,7 +2651,7 @@ function repLabel(sel,st){const names=[...new Set(st.map(s=>seasonName(s.season,
 function filteredStats(sel){let st=stats();
   // «Τελευταία ολοκληρωμένη»: the last closed harvest of each field; «Τρέχουσα»: the year in progress. Never mixed.
   if(sel==='closed'||sel==='current')st=st.filter(s=>s.closed&&s.season===lastClosed(s.fieldId));
-  else if(sel==='open')st=st.filter(s=>s.season===openSeason(s.fieldId)&&!s.closed);
+  else if(sel==='open'){const cur=new Map();const y=fid=>{if(!cur.has(fid)){const si=startInfo(fid);cur.set(fid,si?.state==='ready'?si.y-1:openSeason(fid))}return cur.get(fid)};st=st.filter(s=>s.season===y(s.fieldId))}
   else if(sel)st=st.filter(s=>s.season===+sel);
   return st.sort((a,b)=>b.season-a.season||S.fields.get(a.fieldId).name.localeCompare(S.fields.get(b.fieldId).name,'el'))}
 const pm=v=>money(v).replace(/ /g,' ');
@@ -2610,8 +2672,8 @@ async function exportPdf(){
     let y=30;
     for(const s of st.filter(x=>x.fieldId===f.id)){
       if(y>200){doc.addPage('a4','portrait');y=18} // a year's summary is not split across pages
-      doc.setFont('DV','bold');doc.setFontSize(12);doc.text(`Χρονιά ${seasonName(s.season,f.crop)} · ${s.rented?'Νοικιασμένο':s.closed?'Ολοκληρώθηκε':'Σε εξέλιξη'}`,14,y+4);doc.setFont('DV','normal');
-      const prod=f.crop==='olive'?`${kgf(s.kgFruit,s.fruitEst)} κιλά καρπού${s.fruitEst?' (εκτίμηση συγκομιδής)':''} · ${kgf(s.kgOil,s.oilEst)} κιλά λαδιού${s.kgFruit&&s.kgOil?` (απόδοση ${nfq.format(s.kgFruit/s.kgOil)} κιλά καρπού ανά κιλό λαδιού)`:''}${s.millKept||s.home||s.stored?` · κράτηση ${nf.format(s.millKept)} · σπίτι ${nf.format(s.home)} · φύλαξη ${nf.format(s.stored)} κιλά · πουλήθηκαν ${nf.format(s.oilSoldKg)}${s.oilAvg?` (${eur2.format(s.oilAvg)}/κ.)`:''} · απόθεμα ${nf.format(s.oilStock)} κιλά`:''}`:`${kgf(s.kgFruit,s.fruitEst)} κιλά ${f.crop==='vine'?'σταφυλιών':'παραγωγής'}${s.fruitEst?' (εκτίμηση συγκομιδής)':''}`;
+      doc.setFont('DV','bold');doc.setFontSize(12);doc.text(`Χρονιά ${seasonName(s.season,f.crop)} · ${s.rented?'Νοικιασμένο':s.closed?'Ολοκληρώθηκε':S.fields.get(s.fieldId)?.crop==='none'?'Χωρίς καλλιέργεια':'Σε εξέλιξη'}`,14,y+4);doc.setFont('DV','normal');
+      const prod=f.crop==='olive'?`${kgf(s.kgFruit,s.fruitEst)} κιλά καρπού${s.fruitEst?' (εκτίμηση συγκομιδής)':''} · ${kgf(s.kgOil,s.oilEst)} κιλά λαδιού${s.kgFruit&&s.kgOil?` (απόδοση ${nfq.format(s.kgFruit/s.kgOil)} κιλά καρπού ανά κιλό λαδιού)`:''}${s.millKept||s.home||s.stored?` · κράτηση ${nf.format(s.millKept)} · σπίτι ${nf.format(s.home)} · φύλαξη ${nf.format(s.stored)} κιλά · πουλήθηκαν ${nf.format(s.oilSoldKg)}${s.oilAvg?` (${eur2.format(s.oilAvg)}/κ.)`:''}${s.farmSoldKg>0.05?` · για όλο το κτήμα ${nf.format(r1(s.farmSoldKg))}`:''} · απόθεμα ${nf.format(Math.max(0,s.oilStock))} κιλά`:''}`:`${kgf(s.kgFruit,s.fruitEst)} κιλά ${f.crop==='vine'?'σταφυλιών':'παραγωγής'}${s.fruitEst?' (εκτίμηση συγκομιδής)':''}`;
       T({startY:y+7,theme:'plain',styles:{font:'DV',fontSize:9.5,cellPadding:1.4},columnStyles:{0:{cellWidth:72},1:{halign:'right'}},tableWidth:120,
         body:[['Έξοδα',pm(s.cost)],['εκ των οποίων οικογενειακή εργασία',pm(s.family)],...(s.shared?[['εκ των οποίων κοινά έξοδα (μερίδιο)',pm(s.shared)]]:[]),['Πωλήσεις και άλλα έσοδα',pm(s.sales+s.otherInc)],['Επιδότηση'+(s.subsidyIsEst?' (εκτίμηση)':s.subsidyPart?' (μέχρι τώρα, εκτίμηση '+pm(s.subsidyPart)+')':''),pm(s.subsidy)],
           [{content:'Καθαρό κέρδος',styles:{fontStyle:'bold'}},{content:pm(s.net),styles:{fontStyle:'bold',textColor:s.net<0?[171,54,40]:[42,116,67]}}],
@@ -2622,13 +2684,14 @@ async function exportPdf(){
       const sharedRow=s.shared?[['','Κοινά έξοδα κτήματος','Μερίδιο ανά στρέμμα (π.χ. πετρέλαιο)','−'+pm(s.shared)]]:[];
       if(es.length||s.shared)T({startY:after()+3,head:[['Ημερομηνία','Εργασία / έσοδο','Λεπτομέρειες','Ποσό']],columnStyles:{0:{cellWidth:25},1:{cellWidth:45},3:{halign:'right',cellWidth:24}},
         body:es.map(e=>e.kind==='work'?[fmtDate(e.date),e.task+(e.harvestDone?' (τέλος συγκομιδής)':''),(e.lines||[]).map(l=>CAT[l.cat]?.name+(l.qty?` ${nf.format(l.qty)} ${CAT[l.cat].unit} × ${eur2.format(l.price)}`:'')+`: ${eur2.format(l.amount)}`).join('\n')+(e.note?'\n'+e.note:''),entryCost(e)>0.004?'−'+pm(entryCost(e)):workAmtTxt(e)]
-          :[fmtDate(e.date),INC[e.incomeKind]?.name||'Έσοδο',(e.qty?`${nf.format(e.qty)} κιλά × ${eur2.format(e.price)}`:'')+(e.note?(e.qty?'\n':'')+e.note:''),'+'+pm(e.amount)]).concat(sharedRow)});
+          :[fmtDate(e.date),INC[e.incomeKind]?.name||'Έσοδο',(e.qty?`${nf.format(e.qty)} ${incUnit(e)}${num(e.price)?` × ${eur2.format(e.price)}`:e.incomeKind==='rentin'?' λάδι (σε είδος)':''}`:'')+(e.note?(e.qty?'\n':'')+e.note:''),'+'+pm(e.amount)]).concat(sharedRow)});
       y=after()+10}
   });
+  const fieldPages=doc.getNumberOfPages();
   doc.addPage('a4','landscape');header('Συγκεντρωτικός πίνακας',`${label} · ${new Date().toLocaleDateString('el-GR')}`);
   const tot={str:0,plants:0,strY:0,plantsY:0,cost:0,fam:0,sales:0,sub:0,net:0};const seen=new Set();
   const body=st.map(s=>{const f=S.fields.get(s.fieldId);if(!seen.has(f)){seen.add(f);tot.str+=num(f.stremmata);tot.plants+=num(f.plants)}tot.strY+=s.stremmata;tot.plantsY+=num(f.plants);tot.cost+=s.cost;tot.fam+=s.family;tot.sales+=s.sales+s.otherInc;tot.sub+=s.subsidy;tot.net+=s.net;
-    return [f.name,CROPS[f.crop].name,seasonName(s.season,f.crop),s.closed?'Ολοκλ.':'Σε εξέλ.',nf.format(s.stremmata),num(f.plants),pm(s.cost),pm(s.sales+s.otherInc),pm(s.subsidy)+(s.subsidyIsEst?'*':''),{content:pm(s.net),styles:{textColor:s.net<0?[171,54,40]:[42,116,67],fontStyle:'bold'}},s.perStr!=null?eur.format(s.perStr):'–',s.perPlant!=null?eur2.format(s.perPlant):'–',f.crop==='olive'?(s.kgOil?nf.format(s.kgOil)+' κ. λάδι':'–'):(s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ.':'–')]});
+    return [f.name,CROPS[f.crop].name,seasonName(s.season,f.crop),s.closed?'Ολοκλ.':f.crop==='none'?'–':'Σε εξέλ.',nf.format(s.stremmata),num(f.plants),pm(s.cost),pm(s.sales+s.otherInc),pm(s.subsidy)+(s.subsidyIsEst?'*':''),{content:pm(s.net),styles:{textColor:s.net<0?[171,54,40]:[42,116,67],fontStyle:'bold'}},s.perStr!=null?eur.format(s.perStr):'–',s.perPlant!=null?eur2.format(s.perPlant):'–',f.crop==='olive'?(s.kgOil?nf.format(s.kgOil)+' κ. λάδι':'–'):(s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ.':'–')]});
   const R={halign:'right'};
   T({startY:30,head:[['Αγροτεμάχιο','Καλλιέργεια','Χρονιά','Κατάσταση','Στρ.','Δέντρα/κλήμ.','Έξοδα','Έσοδα','Επιδότηση','Καθαρό','/ στρ.','/ δέντρο','Παραγωγή']],body,
     foot:[['Σύνολο','','','',nf.format(tot.str),tot.plants,pm(tot.cost),pm(tot.sales),pm(tot.sub),pm(tot.net),tot.strY?eur.format(tot.net/tot.strY):'–',tot.plantsY?eur2.format(tot.net/tot.plantsY):'–','']],
@@ -2640,9 +2703,11 @@ async function exportPdf(){
     ...(fsl.length?{foot:[['Σύνολο κτήματος','',pm(tot.cost),pm(Object.values(crops).reduce((a,c)=>a+c.inc,0)+fsi),pm(tot.net+fsi),'','']]}:{})});
   doc.setFontSize(8.5);doc.setTextColor(...muted);
   doc.text(`* Εκτίμηση επιδότησης (στρέμματα × ποσό από τις Ρυθμίσεις). Η οικογενειακή εργασία (${pm(tot.fam)}) μετράει ως κόστος· χωρίς αυτήν το καθαρό θα ήταν ${pm(tot.net+tot.fam)}.`,14,after()+7);
+  {const all=doc.getNumberOfPages();for(let k=0;k<all-fieldPages;k++)doc.movePage(fieldPages+1+k,1+k)}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);const w=doc.internal.pageSize.getWidth(),h=doc.internal.pageSize.getHeight();doc.setFontSize(8);doc.setTextColor(...muted);doc.text(`Αγρολόγιο · σελίδα ${i} από ${n}`,w-14,h-8,{align:'right'})}
   const blob=doc.output('blob');
-  if(await saveFile(`Agrologio_${today()}.pdf`,blob))toast('Το PDF αποθηκεύτηκε')}
+  const ys=[...new Set(st.map(s=>s.season))].sort((a,b)=>a-b),yn=ys.length===1?seasonName(ys[0]).replace(/[–\s]+/g,'-'):ys.length?`${seasonName(ys[0]).replace(/[–\s]+/g,'-')}_${seasonName(ys.at(-1)).replace(/[–\s]+/g,'-')}`:'';
+  if(await saveFile(`Agrologio_${yn?yn+'_':''}${today()}.pdf`,blob))toast('Το PDF αποθηκεύτηκε')}
 
 /* ---------- navigation ---------- */
 function go(t){tab=t;
@@ -2667,7 +2732,7 @@ $('#eField').onchange=()=>{if($('#eField').value===MILL_PICK){millStart();return
   $('#eDateBtn').onclick=()=>{pk.value=d.get.call(h)||today();try{pk.showPicker()}catch{pk.focus()}};
   pk.addEventListener('change',()=>{if(pk.value){t.value=fmtDate(pk.value);t.setCustomValidity('');set(pk.value)}});
 })();;
-$('#eTask').onchange=syncTask;$('#eScope').addEventListener('change',syncYearPick);$('#iKind').onchange=syncIncome;$('#iUnit').onchange=syncIncome;
+$('#eTask').onchange=syncTask;$('#eScope').addEventListener('change',syncYearPick);$('#iKind').onchange=()=>{if($('#eField').value===FARM){const sel=$('#eSeason');farmYearList(editing?editing.season:seasonTouched?+sel.value:'')}syncIncome()};$('#iUnit').onchange=syncIncome;
 $('#addLine').onclick=()=>addLine(defaultLine());$('#eUnpaid').onchange=()=>{if($('#eUnpaid').checked&&kind!=='income')oweDefaults();syncPay()};$('#entryForm').addEventListener('change',saveLabel);$('#entryForm').noValidate=true;$('#entryForm').onsubmit=saveEntry;{const fill=()=>{const k=num($('#eSackKg').value),n=num($('#eSacks').value);if(k&&n)$('#eKgFruit').value=r1(k*n)};$('#eSacks').addEventListener('input',fill);$('#eSackKg').addEventListener('input',fill)}
 $('#mJointOn').onchange=syncJoint;$('#mJList').addEventListener('change',jointHint);$('#eDate').addEventListener('change',()=>{if(!$('#mJointWrap').hidden)syncJoint()});
 $('#eCancel').onclick=()=>{const was=editing;resetEntry();go(was?'log':'home')};$('#eDelete').onclick=deleteEntry;
@@ -2698,16 +2763,19 @@ document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.gv){delete 
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.gv){delete t.dataset.gv;t.setCustomValidity('')}},true);
 document.addEventListener('input',e=>{if(e.target.inputMode==='decimal'||e.target.inputMode==='numeric')e.target.dataset.typed=1},true);
 document.addEventListener('blur',e=>{if(e.target.inputMode==='decimal'||e.target.inputMode==='numeric')normTyped(e.target)},true);
-{const fix=r=>r.querySelectorAll('input[type=number]').forEach(i=>{i.type='text';if(!i.inputMode)i.inputMode='decimal'});fix(document);
+{const vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value'),comma=v=>{const s=v==null?'':String(v);return /^-?\d+\.\d+$/.test(s)?s.replace('.',','):s};
+  const fix=r=>r.querySelectorAll('input[type=number]').forEach(i=>{i.type='text';if(!i.inputMode)i.inputMode='decimal';
+    Object.defineProperty(i,'value',{configurable:true,get(){return vd.get.call(i)},set(v){vd.set.call(i,comma(v))}});i.value=vd.get.call(i)});fix(document);
   new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches('input[type=number]'))fix(n.parentNode);else fix(n)}}).observe(document.body,{childList:true,subtree:true})}
 $('#themeBtn').onclick=()=>{const dark=document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);const t=dark?'light':'dark';try{localStorage.setItem('agrologio-theme',t)}catch{}applyTheme(t);$('#sTheme').value=t};
 $('#sTheme').value=getTheme();$('#sTheme').onchange=e=>{const t=e.target.value;try{localStorage.setItem('agrologio-theme',t)}catch{}applyTheme(t)};
 $('#sSize').value=getSize();$('#sSize').onchange=e=>{const v=e.target.value;try{localStorage.setItem('agrologio-size',v)}catch{}applySize(v)};
 $('#setForm').addEventListener('input',e=>{if(e.target.id!=='sTheme'&&e.target.id!=='sSize')$('#setDirty').hidden=false});
-$('#setForm').onsubmit=async e=>{e.preventDefault();const d={hiredDayRate:num($('#sHired').value),familyDayRate:num($('#sFamily').value),subsidy:{...(S.settings.subsidy||{}),olive:num($('#sSubOlive').value),vine:num($('#sSubVine').value),...Object.fromEntries([...document.querySelectorAll('#subExtra .subC')].map(i=>[i.dataset.c,num(i.value)]))},millPct:num($('#sMillPct').value),vatPct:$('#sVatPct').value.trim()===''?6:num($('#sVatPct').value),dieselLimit:{...(S.settings.dieselLimit||{}),[new Date().getFullYear()]:$('#sDieselLimit').value.trim()===''?null:num($('#sDieselLimit').value)}};
+$('#setForm').onsubmit=async e=>{e.preventDefault();const d={hiredDayRate:num($('#sHired').value),familyDayRate:num($('#sFamily').value),subsidy:{...(S.settings.subsidy||{}),olive:num($('#sSubOlive').value),vine:num($('#sSubVine').value),...Object.fromEntries([...document.querySelectorAll('#subExtra .subC')].map(i=>[i.dataset.c,num(i.value)]))},millPct:num($('#sMillPct').value),vatPct:$('#sVatPct').value.trim()===''?6:num($('#sVatPct').value),dieselLimit:{...(S.settings.dieselLimit||{}),[new Date().getFullYear()]:$('#sDieselLimit').value.trim()===''?null:num($('#sDieselLimit').value)},eae:{end:$('#sEaeEnd').value||'',wd:$('#sEaeWd').value||''}};
   if(d.vatPct<0||d.vatPct>30){toast('Το ποσοστό ΦΠΑ πρέπει να είναι από 0 έως 30 %');$('#sVatPct').focus();return}
   if(d.millPct<0||d.millPct>=100){toast('Το ποσοστό του ελαιουργείου πρέπει να είναι από 0 έως 99 %');$('#sMillPct').focus();return}
   if([d.hiredDayRate,d.familyDayRate,...Object.values(d.subsidy)].some(v=>v<0)){toast('Οι αριθμοί δεν μπορεί να είναι αρνητικοί');return}
+  {const big=[...Object.values(d.subsidy),...[...document.querySelectorAll('#subYears .subY')].map(i=>num(i.value))].find(v=>v>100);if(big!=null&&!confirm(`Επιδότηση ${nf.format(big)} € ανά στρέμμα είναι πολύ μεγάλη. Μήπως γράφτηκε λάθος;\n\nΝα αποθηκευτεί έτσι;`))return}
   // Past years keep the amount they had: changing the current amount writes the old one into each finished year first.
   const by=JSON.parse(JSON.stringify(S.settings.subsidyBySeason||{}));
   for(const c of cropsInUse()){const old=num(S.settings.subsidy?.[c]);if(old!==d.subsidy[c])for(const y of pastYears(c))if(by[y]?.[c]==null)(by[y]??={})[c]=old}
@@ -2768,7 +2836,8 @@ async function importBackup(file){const box=$('#bkConfirm');let o;
   const plan0=syncPlan(fields,entries,o.deleted);
   const planFor=skipDup=>skipDup&&dupIds.size?syncPlan(fields,entries.filter(([id])=>!dupIds.has(id)),o.deleted):plan0;
   let plan=planFor(dupIds.size>0);
-  box.innerHTML=`<span>Το αρχείο${when} έχει <b>${fields.length}</b> ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και <b>${entries.length}</b> ${entries.length===1?'καταχώριση':'καταχωρίσεις'}.${bad?` <b class="neg">${bad===1?'1 χαλασμένη εγγραφή θα αγνοηθεί':bad+' χαλασμένες εγγραφές θα αγνοηθούν'}.</b>`:''}</span>
+  const future=[...fields,...entries].filter(([,d])=>stampOf(d)>Date.now()+15*60e3).length;
+  box.innerHTML=`${future?`<p class="kwarn"><span>${plural(future,'εγγραφή του αρχείου έχει','εγγραφές του αρχείου έχουν')} ώρα αλλαγής <b>στο μέλλον</b>: το ρολόι της άλλης συσκευής πάει μπροστά. Στον συγχρονισμό αυτές θα κερδίζουν πάντα. Διόρθωσε την ώρα της συσκευής και φτιάξε ξανά το αντίγραφο.</span></p>`:''}<span>Το αρχείο${when} έχει <b>${fields.length}</b> ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και <b>${entries.length}</b> ${entries.length===1?'καταχώριση':'καταχωρίσεις'}.${bad?` <b class="neg">${bad===1?'1 χαλασμένη εγγραφή θα αγνοηθεί':bad+' χαλασμένες εγγραφές θα αγνοηθούν'}.</b>`:''}</span>
     <label class="check"><input type="radio" name="bkMode" value="merge" checked> <span><b>Συγχρονισμός</b>: μπαίνουν όσα λείπουν, όπου άλλαξε κάτι και στις δύο συσκευές κρατιέται η πιο πρόσφατη αλλαγή, και ό,τι σβήστηκε στη μία σβήνεται και στην άλλη. Εδώ: <span id="bkPlanTxt">${planTxt(plan.n)}</span>.</span></label>
     ${dupIds.size?`<label class="check" id="bkDupWrap"><input type="checkbox" id="bkSkipDup" checked> <span><b class="neg">${dupIds.size===1?'1 καταχώριση μοιάζει διπλή':dupIds.size+' καταχωρίσεις μοιάζουν διπλές'}</b> (ίδιο αγροτεμάχιο, ημερομηνία, εργασία και ποσό με κάποια που ήδη έχεις). Να μη μπουν.</span></label>`:''}
     <label class="check"><input type="radio" name="bkMode" value="replace"> <span><b>Αντικατάσταση όλων</b>: η εφαρμογή γυρνά όπως ήταν στο αντίγραφο, μαζί με τις ρυθμίσεις του αν είναι τσεκαρισμένες παρακάτω. Ό,τι δεν υπάρχει στο αρχείο σβήνεται.</span></label>
@@ -2800,7 +2869,7 @@ async function importBackup(file){const box=$('#bkConfirm');let o;
       else if(Object.keys(needCrops).length)ops.push({c:'settings',id:'main',data:{...S.settings,crops:{...(S.settings.crops||{}),...needCrops}}});
       await writeMany(ops,(i,n)=>{$('#bkProg').textContent=n?`Εισαγωγή… ${Math.round(i/n*100)}%`:''});
       if(!replace)noteTombs(plan.tombs.filter(([c,id])=>!S[c].has(id)));
-      farmFrozen=false;box.hidden=true;toast((replace?`Εισήχθησαν ${fields.length} ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και ${entries.length} ${entries.length===1?'καταχώριση':'καταχωρίσεις'}`:`Συγχρονισμός: ${planTxt(plan.n)}`)+(sets&&!$('#bkSettings')?.checked?'. Οι ρυθμίσεις έμειναν οι τωρινές.':''));render()}
+      farmFrozen=false;box.hidden=true;toast((replace?(()=>{const ne=entries.filter(([,e])=>!EXTRA_KINDS.has(e?.kind)).length,nx=entries.length-ne;return `Εισήχθησαν ${fields.length} ${fields.length===1?'αγροτεμάχιο':'αγροτεμάχια'} και ${plural(ne,'καταχώριση','καταχωρίσεις')}${nx?` (και ${plural(nx,'εγγραφή','εγγραφές')} οχημάτων, πληρωμών, αποθήκης και υπενθυμίσεων)`:''}`})():`Συγχρονισμός: ${planTxt(plan.n)}`)+(sets&&!$('#bkSettings')?.checked?'. Οι ρυθμίσεις έμειναν οι τωρινές.':''));render()}
     catch(e){toast('Η εισαγωγή σταμάτησε: '+(e.message||e.code));$('#bkGo').disabled=false}}}
 $('#bkExport').onclick=exportBackup;$('#bkFile').onchange=e=>{const f=e.target.files[0];if(f)importBackup(f);e.target.value=''};
 
@@ -2809,7 +2878,7 @@ const normWord=t=>String(t||'').normalize('NFD').replace(/\p{M}/gu,'').toUpperCa
 // all=true: everything (fresh start). all=false: only the entries; fields stay, settings too unless ticked.
 function openWipe(all){const phrase=all?'ΔΙΑΓΡΑΦΗ ΟΛΩΝ':'ΔΙΑΓΡΑΦΗ ΚΑΤΑΧΩΡΙΣΕΩΝ';
   const nE=S.entries.size,nF=S.fields.size;const box=$('#wipeBox');box.hidden=false;
-  box.innerHTML=`<b>Θα διαγραφούν οριστικά:</b><ul><li>${plural(nE,'καταχώριση','καταχωρίσεις')} (εργασίες, έξοδα, έσοδα)</li>${all?`<li>${plural(nF,'αγροτεμάχιο','αγροτεμάχια')}, μαζί με τα όρια KML</li><li>οι ρυθμίσεις (μεροκάματα, επιδοτήσεις)</li>`:''}</ul>${all?'<p class="note">Μετά η εφαρμογή θα είναι άδεια και θα ξεκινήσεις προσθέτοντας αγροτεμάχια.</p>':`<p class="note">Θα μείνουν ${nF===1?'το αγροτεμάχιο':`τα ${nF} αγροτεμάχια`} με τα όρια KML.</p><label class="check"><input type="checkbox" id="wipeSets"> Να σβηστούν και οι ρυθμίσεις (μεροκάματα, επιδοτήσεις, ελαιουργείο)</label>`}
+  box.innerHTML=`<b>Θα διαγραφούν οριστικά:</b><ul><li>${plural(nE,'καταχώριση','καταχωρίσεις')} (εργασίες, έξοδα, έσοδα)</li>${[...S.entries.values()].some(e=>(e.products||[]).some(p=>p.type==='chem')&&e.date>=addDays(today(),-3*365))?'<li>το βιβλίο ψεκασμών: τα στοιχεία των φυτοφαρμάκων πρέπει να φυλάγονται 3 χρόνια, κράτα πρώτα το Excel ή το CSV του (Αναφορές)</li>':''}${all?`<li>${plural(nF,'αγροτεμάχιο','αγροτεμάχια')}, μαζί με τα όρια KML</li><li>οι ρυθμίσεις (μεροκάματα, επιδοτήσεις)</li>`:''}</ul>${all?'<p class="note">Μετά η εφαρμογή θα είναι άδεια και θα ξεκινήσεις προσθέτοντας αγροτεμάχια. Αν μετά κάνεις «Συγχρονισμό» με αντίγραφο από το κινητό, θα ξαναέρθουν όλα όσα έχει εκείνο.</p>':`<p class="note">Θα μείνουν ${nF===1?'το αγροτεμάχιο':`τα ${nF} αγροτεμάχια`} με τα όρια KML.</p><label class="check"><input type="checkbox" id="wipeSets"> Να σβηστούν και οι ρυθμίσεις (μεροκάματα, επιδοτήσεις, ελαιουργείο)</label>`}
    <div class="row"><button type="button" id="wipeBackup">Εξαγωγή αντιγράφου πρώτα</button><span class="note" id="wipeBkNote"></span></div>
    <label class="f">Για επιβεβαίωση γράψε <code>${phrase}</code><input id="wipeInput" autocomplete="off" spellcheck="false" placeholder="${phrase}"></label>
    <div class="row"><button type="button" class="solid-danger" id="wipeGo" disabled>Οριστική διαγραφή</button><button type="button" id="wipeCancel">Ακύρωση</button></div>`;
@@ -2818,7 +2887,7 @@ function openWipe(all){const phrase=all?'ΔΙΑΓΡΑΦΗ ΟΛΩΝ':'ΔΙΑΓΡ�
   $('#wipeCancel').onclick=()=>{box.hidden=true;box.innerHTML=''};
   $('#wipeBackup').onclick=async()=>{const ok=await exportBackup();$('#wipeBkNote').textContent=ok?'Το αντίγραφο αποθηκεύτηκε. Μπορείς να συνεχίσεις.':'Δεν αποθηκεύτηκε αντίγραφο.'};
   goBtn.onclick=async()=>{if(normWord(inp.value)!==phrase)return;goBtn.disabled=true;goBtn.textContent='Διαγραφή…';
-    try{if(!all){const sets=$('#wipeSets')?.checked;try{await window.katastixoNative?.backup?.('πριν-τη-διαγραφή')}catch{}
+    try{if(!all){const sets=$('#wipeSets')?.checked;try{await window.katastixoNative?.backup?.('πριν-τη-διαγραφή')}catch(e){if(!confirm(`Δεν πάρθηκε αντίγραφο ασφαλείας πριν τη διαγραφή (${e?.message||e}).\n\nΑν συνεχίσεις, οι καταχωρίσεις δεν θα μπορούν να επανέλθουν από αντίγραφο. Να γίνει η διαγραφή;`)){goBtn.disabled=false;goBtn.textContent='Διαγραφή';return}}
         await writeMany([...[...S.entries.keys(),...S.extra.keys()].map(id=>({c:'entries',id,del:true})),...[...S.entries.values(),...S.extra.values()].flatMap(e=>e.photos||[]).map(id=>({c:'photos',id,del:true})),...(sets&&S.settingsSaved?[S.settings.crops&&Object.keys(S.settings.crops).length?{c:'settings',id:'main',data:{crops:S.settings.crops}}:{c:'settings',id:'main',del:true}]:[])]);
         box.hidden=true;box.innerHTML='';$('#logSearch').value='';logOpen.clear();lineEdit=null;logConfirm=null;lastSaved=null;editing=null;$('#logSeason').value='';$('#repSeason').value='closed';resetEntry();go('home');
         toast(`Οι καταχωρίσεις διαγράφηκαν${sets?' μαζί με τις ρυθμίσεις':''}. Τα αγροτεμάχια έμειναν.`);return}
