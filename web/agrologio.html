@@ -132,11 +132,13 @@ svg.cmp{width:100%;height:auto;display:block;margin:6px 0}svg.cmp .cbase{stroke:
   table.rep tr{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px;padding:8px 12px}
   table.rep td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0!important;padding:3px 0!important;text-align:right}
   table.rep td::before{content:attr(data-label);color:var(--muted);text-align:left;font-weight:500}
-  table.rep td:first-child{font-weight:700;font-size:1.02rem}table.rep td:first-child::before{content:none}}
+  table.rep td:first-child{font-weight:700;font-size:1.02rem}table.rep td:first-child::before{content:none}
+  table.rep td{flex-wrap:wrap;white-space:normal}.card .seg{flex-wrap:wrap;max-width:100%}}
 /* Phone: all tabs visible (two rows), nothing hidden off to the side. */
 @media (max-width:760px){nav.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}nav.tabs button{flex-direction:column;gap:3px;padding:7px 4px;font-size:.8rem;text-align:center}nav.tabs button span{line-height:1.15}}
 table{border-collapse:collapse;width:100%;font-size:.88rem}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+td .note,th .note{white-space:normal}
 th{font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:var(--sunk)}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 tr.total td{font-weight:700;background:var(--sunk)}
@@ -229,7 +231,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .logbar{display:flex;flex-direction:column;gap:8px}.logmore summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:2px 0}.logmore[open] summary{margin-bottom:8px}.logmore .check{margin-top:6px}
 #logChips{gap:8px}#logChips .row{gap:6px;align-items:center}.qchip,.fchip{border-radius:999px;padding:4px 12px;min-height:0;font-size:.86rem}.fchip{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:transparent;color:var(--accent);font-weight:600;box-shadow:none}
 .logsum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-.sumbtn{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--surface);box-shadow:none;padding:9px 14px;min-height:0;font:inherit;color:inherit;cursor:pointer;flex:1 1 auto;border-radius:var(--r)}.sumbtn:hover{border-color:var(--accent)}
+.sumbtn{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--surface);box-shadow:none;padding:9px 14px;min-height:0;font:inherit;color:inherit;cursor:pointer;flex:1 1 auto;min-width:0;max-width:100%;border-radius:var(--r)}.sumbtn:hover{border-color:var(--accent)}
 .catbreak{display:flex;flex-direction:column;gap:6px}.catbreak h3{margin:0 0 4px}.cb{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) auto 44px;gap:10px;align-items:center}.cbt{height:10px;background:var(--sunk);border-radius:4px;overflow:hidden}.cbf{display:block;height:100%;background:var(--bad);opacity:.75}
 .mhead{position:sticky;top:var(--hdr,120px);z-index:2;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;padding:7px 14px;background:var(--sunk);border-bottom:1px solid var(--line);font-size:.92rem}
 .lrow .date small{display:block;color:var(--muted);font-size:.8em;font-weight:400}
@@ -252,7 +254,7 @@ html{scroll-padding-top:136px}@media (max-width:760px){html{scroll-padding-top:1
 .callegend{gap:6px;margin-top:8px}.callegend .pill{display:inline-block}
 @media (max-width:640px){.cday{min-height:54px;padding:3px}.cday .pill{font-size:0;padding:0;height:6px;border-radius:3px;border-left-width:0;background:var(--c)}.cday .pill.ghost{background:none;border:1px dashed var(--c);height:6px}.calnav h2{min-width:0;flex:1}.calnav .check{margin-left:0}}
 @media (max-width:640px){#logChips>.row:first-child{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#logChips .qchip,#logChips .seg{flex:0 0 auto}.logfil{gap:8px}.logfil .f{flex:1 1 40%!important;min-width:0}.logbar{padding:12px}}
-@media (max-width:760px){nav.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding-block:4px}nav.tabs button{padding:5px 1px;font-size:.68rem;gap:2px}nav.tabs button span{display:none}nav.tabs button::after{content:attr(data-short);line-height:1.15}}
+@media (max-width:760px){nav.tabs{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding-block:4px}nav.tabs button{padding:5px 1px;font-size:.68rem;gap:2px}nav.tabs button span{display:none}nav.tabs button::after{content:attr(data-short);line-height:1.15}}
 /* Finger-sized buttons on phones */
 @media (max-width:760px){[data-act=hcrop],[data-act=lview],#kindWork,#kindIncome,#eDateBtn,.qchip{min-height:40px}}
 .ksub{margin:2px 0 8px}
@@ -820,7 +822,7 @@ function seasonAtDate(fid,d){const k='sad|'+fid+'|'+d;if(memo.has(k))return memo
    a date still belongs to the year that was harvested: shared costs of those days stay there (Nick, 20/12/2026). */
 function gapAt(fid,d){const k='gap|'+fid+'|'+d;if(memo.has(k))return memo.get(k);let r=null;
   const H=fieldEntries(fid).filter(e=>e.kind==='work'&&e.harvestDone&&e.date<d).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  if(H){const st=fieldEntries(fid).filter(e=>num(e.season)>H.season&&isDate(e.date)).map(e=>e.date).sort()[0];if(!st||st>d)r={y:H.season,hd:H.date,start:st||null}}
+  if(H){const st=fieldEntries(fid).filter(e=>num(e.season)>H.season&&isDate(e.date)&&(e.kind==='work'||e.start)).map(e=>e.date).sort()[0];if(!st||st>d)r={y:H.season,hd:H.date,start:st||null}}
   memo.set(k,r);return r}
 // A new work entry after the harvest starts the next year itself.
 const workSeason=(fid,d)=>{const gp=gapAt(fid,d);return gp?gp.y+1:seasonAtDate(fid,d)};
@@ -1467,7 +1469,7 @@ function startInfo(fid){const f=S.fields.get(fid);if(!f||f.crop==='none')return 
   const o=openSeason(fid),es=fieldEntries(fid).filter(e=>e.season===o&&isDate(e.date)),marker=es.find(e=>e.start)||null;
   const H=fieldEntries(fid).filter(e=>e.kind==='work'&&e.harvestDone&&e.season===o-1).sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(es.some(e=>e.kind==='work'&&HARVEST.has(e.task)&&!e.harvestDone))return {state:'harvest',y:o,last:es.map(e=>e.date).sort().pop()};
-  if(es.length)return {state:'started',y:o,marker,from:marker?.date||es.map(e=>e.date).sort()[0]};
+  const ws=es.filter(e=>e.kind==='work'||e.start);if(ws.length)return {state:'started',y:o,marker,from:marker?.date||ws.map(e=>e.date).sort()[0]};
   return {state:'ready',y:o,after:H?.date||null}}
 function openSeasonStart(one){const card=$('#seasonStart');const fs=fieldsSorted().filter(f=>f.crop!=='none');
   const rows=fs.map(f=>({f,si:startInfo(f.id)}));const crops=[...new Set(rows.map(r=>r.f.crop))].sort((a,b)=>cropKeys().indexOf(a)-cropKeys().indexOf(b));
@@ -2206,6 +2208,8 @@ function renderVeh(){const el=$('#vehBody');if(!el)return;if(document.activeElem
   ${ms.length?Object.entries(VTYPES).map(([k,t])=>{const list=ms.filter(m=>m.type===k);return list.length?`<h3 class="label">${t.many}</h3><div class="grid">${list.map(vehCardHtml).join('')}</div>`:''}).join(''):
    `<div class="card empty"><p>Πρόσθεσε τα οχήματα, τα παρελκόμενα και τα εργαλεία σου, όσα έχεις. Σε καθένα γράφεις συντηρήσεις, σέρβις, ζημιές, καύσιμα και λιπαντικά. Τα έξοδα μοιράζονται στα αγροτεμάχια ανά στρέμμα, όπως το πετρέλαιο, και εδώ βλέπεις πόσο κόστισε το καθένα.</p></div>`}`;
   labelCells(el);const ys=$('#vehYearSel');if(ys)ys.onchange=()=>{vehYear=+ys.value;renderVeh()}}
+function vehFuel(id){const m=S.extra.get(id);if(m?.fuel==='diesel'||m?.fuel==='fuel')return m.fuel;let best=null;
+  for(const e of S.entries.values())for(const l of e.lines||[])if((l.cat==='diesel'||l.cat==='fuel')&&(l.veh===id||e.veh?.id===id)&&(!best||e.date>best.date))best={date:e.date,cat:l.cat};return best?.cat||'diesel'}
 function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})}:{type};const t=vType(m);const f=$('#vForm');$('#vrForm').hidden=true;f.hidden=false;f.dataset.id=id||'';f.dataset.type=t;
   // Tools such as a chainsaw usually have no meter: «--», the default for a new tool.
   const mv=m.meter||(id||t!=='tool'?'hours':'none');
@@ -2214,6 +2218,7 @@ function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})
     <label class="f">Όνομα<input id="vName" required value="${esc(m.name||'')}" placeholder="π.χ. ${VTYPES[t].hint}"></label>
     ${id?`<label class="f">Είδος<select id="vType">${Object.entries(VTYPES).map(([k,x])=>`<option value="${k}"${k===t?' selected':''}>${x.name}</option>`).join('')}</select></label>`:''}
     ${t==='attach'?`<label class="f">Μπαίνει σε<select id="vOn">${vehOpts(m.on,['vehicle'])}</select></label>`:meterSel}
+    ${t==='attach'?'':`<label class="f">Καύσιμο<select id="vFuel"><option value="">--</option><option value="diesel"${m.fuel==='diesel'?' selected':''}>Πετρέλαιο (Diesel)</option><option value="fuel"${m.fuel==='fuel'?' selected':''}>Βενζίνα</option></select></label>`}
     <label class="f">Κόστος ανά ώρα (€)<input id="vRate" type="number" min="0" step="any" inputmode="decimal" value="${num(m.rate)||''}" placeholder="Προαιρετικά"></label>
     ${t==='attach'?'':`<label class="f" id="vEveryW"${mv==='none'?' hidden':''}><span id="vEveryU">Σέρβις κάθε (${mv==='km'?'χλμ.':'ώρες'})</span><input id="vEvery" type="number" min="0" step="any" inputmode="decimal" value="${num(m.every)||''}" placeholder="Προαιρετικά"></label>
     <label class="f">ή κάθε (μήνες)<input id="vMonths" type="number" min="0" step="1" inputmode="numeric" value="${num(m.everyMonths)||''}" placeholder="Προαιρετικά"></label>`}
@@ -2224,12 +2229,12 @@ function vehFormOpen(type,id){const m=id?{...S.extra.get(id),...(type?{type}:{})
   const ms=$('#vMeter');if(ms)ms.onchange=()=>{$('#vEveryU').textContent=`Σέρβις κάθε (${ms.value==='km'?'χλμ.':'ώρες'})`;$('#vEveryW').hidden=ms.value==='none';if(ms.value==='none')$('#vEvery').value=''};
   $('#vfForm').onsubmit=async ev=>{ev.preventDefault();const name=$('#vName').value.trim();if(!name){toast('Γράψε όνομα');return}const old=id?S.extra.get(id):null;document.activeElement?.blur();
     const d={...(old||{}),kind:'machine',fieldId:'__mach',type:t,date:old?.date||today(),name,rate:num($('#vRate').value)||0,note:$('#vNote').value.trim(),createdAt:old?.createdAt||Date.now(),updatedAt:Date.now()};
-    if(t==='attach'){d.on=$('#vOn').value||'';delete d.meter;d.every=0;d.everyMonths=0}else{d.meter=$('#vMeter').value;d.every=num($('#vEvery').value)||0;d.everyMonths=Math.round(num($('#vMonths').value))||0}
+    if(t==='attach'){d.on=$('#vOn').value||'';delete d.meter;delete d.fuel;d.every=0;d.everyMonths=0}else{d.fuel=$('#vFuel').value||'';d.meter=$('#vMeter').value;d.every=num($('#vEvery').value)||0;d.everyMonths=Math.round(num($('#vMonths').value))||0}
     if(t==='vehicle'){d.insEnd=$('#vIns').value||'';d.ktoEnd=$('#vKto').value||''}
     try{if(id)await db.doc('entries/'+id).set(d);else await db.collection('entries').add(d);f.hidden=true;toast(`Το «${name}» αποθηκεύτηκε`)}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code))}};
   f.scrollIntoView({behavior:'smooth',block:'start'});$('#vName').focus()}
 function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.veh||{id:vid,rec:rec||'service'};const m=S.extra.get(v.id);const f=$('#vrForm');$('#vForm').hidden=true;f.hidden=false;f.dataset.id=rid||'';
-  const l0=(e?.lines||[])[0]||{};const fuelCat=l0.cat==='fuel'?'fuel':'diesel';
+  const l0=(e?.lines||[])[0]||{};const fuelCat=e?(l0.cat==='fuel'?'fuel':'diesel'):vehFuel(v.id);
   f.innerHTML=`<h2>${rid?'Αλλαγή καταγραφής':'Νέα καταγραφή'}</h2><form id="vrfForm"><div class="fields">
     <label class="f">Όχημα / εργαλείο<select id="vrVeh" required>${vehOpts(v.id)}</select></label>
     <label class="f">Τι έγινε<select id="vrRec">${VREC.map(r=>`<option value="${r.id}"${r.id===v.rec?' selected':''}>${r.name}</option>`).join('')}</select></label>
@@ -2251,7 +2256,7 @@ function vehRecOpen(vid,rid,rec){const e=rid?S.entries.get(rid):null;const v=e?.
   // Fuel: litres × price, or the € and the price give the litres (as in the entry form).
   let lead='q';const calc=()=>{const p=num($('#vrPrice').value);if(lead==='q'){if(p&&num($('#vrQty').value))$('#vrAmt').value=round2(num($('#vrQty').value)*p)}else if(p)$('#vrQty').value=num($('#vrAmt').value)?round2(num($('#vrAmt').value)/p):''};
   $('#vrQty').oninput=()=>{lead='q';if($('#vrRec').value==='fuel')calc()};$('#vrPrice').oninput=()=>{if($('#vrRec').value==='fuel')calc()};$('#vrAmt').oninput=()=>{lead='a';if($('#vrRec').value==='fuel')calc()};
-  $('#vrRec').onchange=sync;$('#vrVeh').onchange=sync;$('#vrFuelCat').onchange=()=>{$('#vrPrice').value='';sync();calc()};sync();
+  $('#vrRec').onchange=sync;$('#vrVeh').onchange=()=>{if(!rid){const fc=vehFuel($('#vrVeh').value);if(fc!==$('#vrFuelCat').value){$('#vrFuelCat').value=fc;$('#vrPrice').value=''}}sync();calc()};$('#vrFuelCat').onchange=()=>{$('#vrPrice').value='';sync();calc()};sync();
   $('#vrfForm').onsubmit=async ev=>{ev.preventDefault();const vid2=$('#vrVeh').value,r=$('#vrRec').value,date=$('#vrDate').value;if(!vid2){toast('Διάλεξε όχημα ή εργαλείο');return}if(!isDate(date)){toast('Γράψε ημερομηνία');return}
     const amt=Math.round(num($('#vrAmt').value)*100)/100,unpaid=$('#vrUnpaid').checked;let lines=[];
     if(r==='fuel'){const qty=num($('#vrQty').value),price=num($('#vrPrice').value),cat=$('#vrFuelCat').value;if(amt>0){if(cat==='diesel'&&!(qty>0)){toast('Γράψε τα λίτρα ή την τιμή λίτρου, για να μετρήσουν στο όριο του myDIESEL');return}lines=[{cat,qty:round2(qty),price,amount:amt}]}}
@@ -2548,6 +2553,7 @@ function repeatEntry(id){if(S.entries.get(id)?.veh){const v=S.entries.get(id).ve
   editing=null;seasonTouched=false;photosLoad([]);$('#entryTitle').textContent='Νέα καταχώριση (επανάληψη)';$('#eDelete').hidden=true;
   // A new copy starts paid, with no one owed and no document number of its own.
   $('#eUnpaid').checked=false;$('#eParty').value='';$('#eInvoice').value='';[...$('#eLines').querySelectorAll('.lo')].forEach(x=>x.checked=false);
+  $('#eHarvestDone').checked=false;['#eKgFruit','#eKgOil','#eSacks','#mKgFruit','#mKgOil','#mKept','#mHome'].forEach(s=>$(s).value='');$('#eYearPick').innerHTML='';
   $('#eDate').value=today();syncEntryForm(true);
   if(e.kind==='income'){$('#iQty').value='';$('#iAmount').value='';$('#iInvoice').value='';incomeHint()}
   toast('Αντιγράφηκε με σημερινή ημερομηνία. Άλλαξε ό,τι διαφέρει και πάτα Αποθήκευση.')}
