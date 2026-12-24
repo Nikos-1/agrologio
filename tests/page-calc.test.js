@@ -96,3 +96,16 @@ test('the log counts farm-wide sales only of the years in the filter', () => {
   assert.strictEqual(sum('closed'), 600);
   assert.strictEqual(sum('2024'), 500);
 });
+
+test('a subsidy for the whole farm is split per στρέμμα over the fields of that crop and year', () => {
+  const run = load();
+  setData(run, { A: olive('A'), B: { ...olive('B'), stremmata: 30 }, V: { name: 'V', crop: 'vine', stremmata: 5, createdAt: 1 } }, {
+    a: { kind: 'work', fieldId: 'A', season: 2027, date: '2026-12-01', task: 'Κλάδεμα', lines: [] },
+    b: { kind: 'work', fieldId: 'B', season: 2027, date: '2026-12-02', task: 'Κλάδεμα', lines: [] },
+    s: { kind: 'income', fieldId: '__farm', season: 2027, date: '2026-12-20', incomeKind: 'subsidy', subCrop: 'olive', amount: 400 },
+  });
+  const st = JSON.parse(run(`JSON.stringify(stats().filter(s=>s.season===2027).map(s=>[s.fieldId,s.subsidy]))`));
+  assert.deepStrictEqual(Object.fromEntries(st), { A: 100, B: 300, V: 0 });
+  // Not a farm sale: it is not counted again in the farm total.
+  assert.strictEqual(run(`[...S.entries.values()].filter(farmInc).length`), 0);
+});
