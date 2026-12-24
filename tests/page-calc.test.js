@@ -109,3 +109,11 @@ test('a subsidy for the whole farm is split per στρέμμα over the fields o
   // Not a farm sale: it is not counted again in the farm total.
   assert.strictEqual(run(`[...S.entries.values()].filter(farmInc).length`), 0);
 });
+
+test('carrying olives to the mill soon after the harvest stays in that harvest year', () => {
+  const run = load();
+  setData(run, { A: olive('A') }, { h: { kind: 'work', fieldId: 'A', season: 2026, date: '2026-11-30', task: 'Συγκομιδή', kgFruit: 1000, harvestDone: true, lines: [] } });
+  assert.strictEqual(run(`!!lateHarvestTask('Μεταφορά στο ελαιουργείο',gapAt('A','2026-12-05'),'2026-12-05')`), true);
+  assert.strictEqual(run(`!!lateHarvestTask('Μεταφορά στο ελαιουργείο',gapAt('A','2027-02-05'),'2027-02-05')`), false);
+  assert.strictEqual(run(`!!lateHarvestTask('Κλάδεμα',gapAt('A','2026-12-05'),'2026-12-05')`), false);
+});
