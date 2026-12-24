@@ -25,6 +25,8 @@ jobs:
         run: node --test tests/update-flow.test.js tests/update-helper.test.js tests/update-window.win.test.js
       - name: Δοκιμή θέσης των αντιγράφων ασφαλείας
         run: node --test tests/backup-location.test.js
+      - name: Δοκιμές υπολογισμών της σελίδας
+        run: node --test tests/page-calc.test.js
       - name: Δοκιμή εξαγωγής Excel
         run: node --test tests/xlsx-export.test.js
       - name: Έλεγχος σελίδας

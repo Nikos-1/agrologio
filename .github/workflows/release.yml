@@ -35,6 +35,11 @@ jobs:
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
           # Started from a tag: the tag must match package.json, so v0.9.0 can never ship as 0.8.1.
+          # Started by hand: only from main, so a work branch can never reach the users.
+          if [ "$GITHUB_REF_TYPE" = "branch" ] && [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "::error::Η έκδοση βγαίνει μόνο από το main (όχι από $GITHUB_REF_NAME)."
+            exit 1
+          fi
           if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$V" ]; then
             echo "::error::Η ετικέτα $GITHUB_REF_NAME δεν συμφωνεί με την έκδοση $V του package.json."
             exit 1
@@ -48,6 +53,15 @@ jobs:
           node-version: lts/*
           cache: npm
       - run: npm ci
+      # The same checks as for a pull request: a release never goes out with a failing test.
+      - name: Δοκιμές ενημέρωσης (λογική και παράθυρο)
+        run: node --test tests/update-flow.test.js tests/update-helper.test.js tests/update-window.win.test.js
+      - name: Δοκιμές αντιγράφων ασφαλείας και υπολογισμών
+        run: node --test tests/backup-location.test.js tests/page-calc.test.js
+      - name: Δοκιμή εξαγωγής Excel
+        run: node --test tests/xlsx-export.test.js
+      - name: Έλεγχος σελίδας
+        run: node .claude/hooks/check-page.js --all
       - run: node build-app.js
       - run: npx electron-builder --win nsis --x64 --publish never
       - name: Δοκιμή ότι το πρόγραμμα ανοίγει
