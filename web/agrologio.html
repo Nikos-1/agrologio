@@ -3,8 +3,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600;700&family=Literata:opsz,wght@7..72,600;7..72,700&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js" integrity="sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js" integrity="sha384-A77YsHWitrPuAj8E0AuB033EXzymUxIajnWKPzrrzqFoYYSCEpFennDUjMG2R1L3" crossorigin="anonymous"></script>
 <style>
 /* Layout: a field ledger. Sticky tab strip, one column on phones, cards per field, tables for reports. */
 :root{
@@ -97,6 +97,7 @@ svg.cmp{width:100%;height:auto;display:block;margin:6px 0}svg.cmp .cbase{stroke:
 .vh{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .photoview{max-width:min(96vw,1000px);padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}.photoview::backdrop{background:rgba(0,0,0,.6)}.photoview img{max-width:100%;max-height:78vh;display:block;margin:0 auto 8px}
 .rem{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.rem:first-of-type{border-top:0}.rem .when{min-width:86px;font-variant-numeric:tabular-nums}.rem .late{color:var(--bad);font-weight:600}.rem .txt{flex:1}
+@media (max-width:760px){.rem{flex-wrap:wrap}.rem .txt{flex:1 1 calc(100% - 100px)}.rem>.row,.rem>button:not(.txt){margin-left:auto}}
 .bud input{width:7.5em;text-align:right}
 .check input[type=checkbox]{width:20px;height:20px;flex:none;margin:0}.check input[type=radio]{width:18px;height:18px;flex:none}
 .tile-out{border-top:3px solid var(--bad)}.tile-in{border-top:3px solid var(--good)}.tile-out .big{color:var(--bad)}.tile-in .big{color:var(--good)}
@@ -815,6 +816,9 @@ function computeAlloc(scope,date){const on=date||today();let fs=[...S.fields.ent
 function farmTargets(e){if(!Array.isArray(e.alloc))return computeAlloc(e.scope,e.date);const all=e.alloc.filter(t=>num(t.share)>0);const tot=all.reduce((x,t)=>x+num(t.share),0);
   // Shares are scaled over the whole frozen split, deleted fields included: a deleted field's part leaves with it and closed seasons of the others stay as they were.
   return tot?all.filter(t=>S.fields.has(t.id)).map(t=>({id:t.id,share:num(t.share)/tot})):[]}
+// Γ5: the part of shared costs that belonged to fields deleted since, so Reports and Log can be compared.
+function deletedShare(){let lost=0;for(const e of S.entries.values()){if(e.kind!=='farm'||!Array.isArray(e.alloc))continue;const all=e.alloc.filter(t=>num(t.share)>0),tot=all.reduce((x,t)=>x+num(t.share),0);if(!tot)continue;
+  const gone=all.filter(t=>!S.fields.has(t.id)).reduce((x,t)=>x+num(t.share),0);if(gone)lost+=(e.lines||[]).reduce((a,l)=>a+num(l.amount),0)*gone/tot}return lost}
 let farmFrozen=false;
 async function freezeFarm(){if(!db)return;
   // Older sprays had no area of their own: keep the field's area of today with them, once, so later edits of the field do not move them.
@@ -1746,6 +1750,7 @@ function renderReports(){
       <td class="r">${money(s.cost)}</td><td class="r">${money(s.family)}</td><td class="r">${money(s.sales+s.otherInc)}</td><td class="r">${money(s.subsidy)}${s.subsidyIsEst?'*':''}${s.subsidyPart?`<br><small class="muted">από ${money(s.subsidyPart)} εκτίμηση</small>`:''}</td>
       <td class="r ${signCls(s.net)}"><b>${money(s.net)}</b></td><td class="r ${signCls(s.net)}">${s.perStr!=null?eur.format(s.perStr):'–'}</td>      <td class="r">${f.crop==='olive'?(s.kgOil?kgf(s.kgOil,s.oilEst)+' κ. λάδι':s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ. καρπού':'–'):(s.kgFruit?kgf(s.kgFruit,s.fruitEst)+' κ.':'–')}</td><td class="r">${s.costPerKg!=null?(s.kgEst?'≈ ':'')+eur2.format(s.costPerKg):'–'}</td></tr>`}).join('')}</tbody>
   </table></div>
+  ${(()=>{const lost=deletedShare();return lost>0.5?`<p class="note">Από τα κοινά έξοδα, <b>${money(lost)}</b> (όλες οι χρονιές) ήταν μερίδιο αγροτεμαχίων που σβήστηκαν. Δεν μετράνε στις Αναφορές, ενώ το Ημερολόγιο δείχνει ολόκληρο τον λογαριασμό.</p>`:''})()}
   <p class="note">Στις ελιές τα κιλά είναι της άλεσης. Όπου δεν έχει γίνει ακόμα άλεση, ή δεν έχει αλεστεί όλος ο καρπός, προστίθενται τα κιλά της συγκομιδής με «≈», γιατί είναι κατά προσέγγιση. Το λάδι τους υπολογίζεται με την απόδοση των αλέσεων ως τώρα.</p><p class="note">Κόστος / κιλό: τα έξοδα της χρονιάς διά τα κιλά (λαδιού στις ελιές). «Χωρίς ζημιά από»: η τιμή πώλησης που καλύπτει τα έξοδα, αφού μετρήσει η επιδότηση και τα άλλα έσοδα.</p><p class="note">* Εκτίμηση επιδότησης από τις Ρυθμίσεις (στρέμματα × ποσό ανά στρέμμα). Το καθαρό κέρδος μετράει και την οικογενειακή εργασία ως κόστος· χωρίς αυτήν θα ήταν ${money(st.reduce((a,s)=>a+s.net+s.family,0))}.</p>`;
   el.insertAdjacentHTML('beforeend',(vehList().length||vehRecords().length?`<div class="card" id="vehRep">${vehTotalsHtml(vehYear||+today().slice(0,4),'vehRepYear')}</div>`:'')+[...new Set(st.filter(x=>S.fields.get(x.fieldId)?.crop==='olive').map(x=>x.season))].sort((a,b)=>b-a).map(y=>millHtml({crop:'olive',season:y})).join('')+sprayCardHtml(st)+vatHtml()+subTypesHtml(st)+elgaHtml()+budgetHtml()+acctHtml());bindBudget(el);
   labelCells(el);{const ys=$('#vehRepYear');if(ys)ys.onchange=()=>{vehYear=+ys.value;renderReports()}}
@@ -1769,7 +1774,7 @@ function sprayCardHtml(st){const rows=sprayRows(st),n=rows.length;
   const miss=[['χωρίς αριθμό ΕΑΕ ή ΚΑΕΚ στο αγροτεμάχιο',r=>!parcelId(r.f)],['χωρίς το ποιος ψέκασε',r=>!r.e.sprayWho],['χωρίς ποσότητα',r=>!r.total],['φυτοφάρμακα χωρίς αριθμό άδειας',r=>r.p.type==='chem'&&!r.p.licence]].map(([t,fn])=>[t,rows.filter(fn).length]).filter(([,k])=>k);
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Βιβλίο ψεκασμών και λιπάνσεων</h2><div class="row"><button type="button" data-act="sprayPdf"${n?'':' disabled'}>PDF</button><button type="button" data-act="sprayXlsx"${n?'':' disabled'}>Excel</button><button type="button" data-act="sprayCsv"${n?'':' disabled'}>CSV</button></div></div>
     <p class="note">${n?`${plural(n,'εφαρμογή προϊόντος','εφαρμογές προϊόντων')} για τις χρονιές που δείχνει η αναφορά. Ημερομηνία και ώρα, αγροτεμάχιο με αριθμό ΕΑΕ ή ΚΑΕΚ, στρέμματα που ψεκάστηκαν, ποιος ψέκασε, προϊόν, δραστική ουσία, αριθμός άδειας, δόση, ποσότητα και πότε επιτρέπεται η συγκομιδή.`+(miss.length?`</p><p class="note neg">Λείπουν στοιχεία: ${miss.map(([t,k])=>`${k} ${t}`).join(', ')}. ${today()<'2027-01-01'?'Συμπλήρωσέ τα πριν το βιβλίο γίνει ηλεκτρονικό (1/1/2027).':'Τα ζητάει το ηλεκτρονικό βιβλίο.'}`:''):'Δεν υπάρχουν ακόμα προϊόντα. Όταν καταχωρίζεις ψεκασμό ή λίπανση, γράψε τι ρίχτηκε στο «Βιβλίο ψεκασμών και λιπάνσεων» της καταχώρισης.'}</p>
-    <p class="note">Από 01/01/2027 τα φυτοφάρμακα καταγράφονται ηλεκτρονικά (Καν. ΕΕ 2023/564): κράτα το Excel ή το CSV (όχι μόνο το PDF) και φύλαξε τα στοιχεία 3 χρόνια. Για το πώς τα δίνεις στις αρχές, ρώτα τον γεωπόνο ή τη ΔΑΟΚ.</p></div>`}
+    <p class="note">Από 01/01/2027 τα φυτοφάρμακα καταγράφονται ηλεκτρονικά (Καν. ΕΕ 2023/564): κράτα το Excel ή το CSV (όχι μόνο το PDF) και φύλαξε τα στοιχεία 3 χρόνια. Για το πώς τα δίνεις στις αρχές, ρώτα τον γεωπόνο ή τη ΔΑΟΚ. Αν μπεις στο Οικολογικό σχήμα 6, χρειάζεται εφαρμογή πιστοποιημένη από τον ΟΠΕΚΕΠΕ: το Αγρολόγιο δεν την αντικαθιστά.</p></div>`}
 function vatHtml(){const ys=vatYears();if(!ys.length)return '';const pct=num(S.settings.vatPct??6);
   return `<div class="card"><h2>Επιστροφή ΦΠΑ αγροτών (ειδικό καθεστώς)</h2>
     <div class="tablewrap"><table class="rep"><thead><tr><th>Έτος πωλήσεων</th><th class="r">Πωλήσεις</th><th class="r">Με παραστατικό</th><th class="r">Επιστροφή ${nf.format(pct)} %</th><th class="r">Χωρίς παραστατικό</th></tr></thead>
@@ -1849,7 +1854,9 @@ let seasonTouched=false;
 // The year a field's part of a (joint) milling goes to: its latest harvest day, even one finished without kilos; never the next year.
 function millSeason(fid,date,old){const hs=harvestSeasonAt(fid,date);if(hs!=null)return hs;let best=null;for(const e of S.entries.values())if(e.fieldId===fid&&e.kind==='work'&&HARVEST.has(e.task)&&e.date<=date&&(!best||e.date>best.date))best=e;if(best)return best.season;if(old)return old.season;const gp=gapAt(fid,date);return gp?gp.y:seasonAtDate(fid,date)}
 function harvestSeasonAt(fid,date){let best=null;for(const e of S.entries.values())if(e.fieldId===fid&&e.kind==='work'&&HARVEST.has(e.task)&&num(e.kgFruit)>0&&e.date<=date&&(!best||e.date>best.date))best=e;return best?best.season:null}
-function autoSeason(fid){const d=$('#eDate').value||today(),t=$('#eTask').value,gp=gapAt(fid,d);if(kind==='work'&&MILL.has(t)){const hs=harvestSeasonAt(fid,d);if(hs!=null)return hs}let y=gp?(kind==='work'&&!MILL.has(t)?gp.y+1:gp.y):seasonAtDate(fid,d);const lc=lastClosed(fid);
+// Γ6: carrying olives to the mill in the 30 days after the harvest ended belongs to that harvest, not to a new year.
+const lateHarvestTask=(t,gp,d)=>t==='Μεταφορά στο ελαιουργείο'&&gp&&(new Date(d+'T12:00:00')-new Date(gp.hd+'T12:00:00'))/864e5<=30;
+function autoSeason(fid){const d=$('#eDate').value||today(),t=$('#eTask').value,gp=gapAt(fid,d);if(kind==='work'&&lateHarvestTask(t,gp,d))return gp.y;if(kind==='work'&&MILL.has(t)){const hs=harvestSeasonAt(fid,d);if(hs!=null)return hs}let y=gp?(kind==='work'&&!MILL.has(t)?gp.y+1:gp.y):seasonAtDate(fid,d);const lc=lastClosed(fid);
   // A late olive harvest (February, March) belongs to the autumn before, also in a field's first year.
   const mo=+d.slice(5,7);if(kind==='work'&&(HARVEST.has(t)||MILL.has(t))&&S.fields.get(fid)?.crop==='olive'&&mo>=2&&mo<=3&&(lc==null||lc<y-1))y-=1;
   if(lc!=null&&y===openSeason(fid)&&!rentals(S.fields.get(fid)).some(r=>r.season0&&rentLast(r)>=lc)&&(kind==='income'||(kind==='work'&&MILL.has(t))))y=lc;return y}

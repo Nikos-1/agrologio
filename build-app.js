@@ -30,6 +30,8 @@ let html = fs.readFileSync(SRC, 'utf8');
 html = html.replace(/<link rel="preconnect"[^>]*>\n?/, '').replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^>]*>\n?/, '')
   .replace(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx\/[\d.]+\/xlsx\.full\.min\.js/, 'lib/xlsx.full.min.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/jspdf@[\d.]+\/dist\/jspdf\.umd\.min\.js/, 'lib/jspdf.umd.min.js')
+  // The web page pins its CDN files with integrity hashes; the program uses its own copies, so the hashes go.
+  .replace(/ integrity="sha384-[^"]+" crossorigin="anonymous"/g, '')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/jspdf-autotable@[\d.]+\/dist\/jspdf\.plugin\.autotable\.min\.js/, 'lib/jspdf.plugin.autotable.min.js')
   .replace(/<meta name="claude:viewport-fit-sides"[^>]*>\n?/, '');
 // Inline scripts become files, so the page can run with a strict policy (no inline scripts at all).

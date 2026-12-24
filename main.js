@@ -59,8 +59,13 @@ function renameRetry(from, to) {
 function writeDb(d, file) {
   const tmp = file + '.tmp';
   const fd = fs.openSync(tmp, 'w');
-  try { fs.writeSync(fd, Buffer.from(d.export())); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  renameRetry(tmp, file);
+  const buf = Buffer.from(d.export());
+  try {
+    // writeSync may write only part of the buffer: keep going until every byte is on disk.
+    try { for (let off = 0; off < buf.length;) off += fs.writeSync(fd, buf, off, buf.length - off); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    if (fs.statSync(tmp).size !== buf.length) throw new Error('short write ' + tmp);
+    renameRetry(tmp, file);
+  } catch (e) { try { fs.unlinkSync(tmp); } catch {} throw e; }
 }
 const persist = () => writeDb(db, dbPath);
 const persistPhotos = () => writeDb(pdb, photosPath);
@@ -450,7 +455,14 @@ function createWindow() {
   });
   // Only web links open, and only in the normal browser. The window itself never leaves the app page
   // (a file dropped on the window by mistake must not replace the app).
-  const openWeb = url => { if (/^https:\/\//i.test(url)) shell.openExternal(url); };
+  // Links open in the normal browser: only https, never with a user name or password in them. The page's own links
+  // (Google Maps/Earth) open at once; any other site asks first.
+  const KNOWN = /^(www\.google\.com|maps\.google\.com|earth\.google\.com|www\.aade\.gr|www\.opekepe\.gr|open-meteo\.com)$/i;
+  const openWeb = url => {
+    let u; try { u = new URL(url); } catch { return; }
+    if (u.protocol !== 'https:' || u.username || u.password) return;
+    if (KNOWN.test(u.hostname) || dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Άνοιγμα', 'Άκυρο'], defaultId: 1, cancelId: 1, title: 'Αγρολόγιο', message: `Να ανοίξει στον browser η σελίδα ${u.hostname};` }) === 0) shell.openExternal(u.href);
+  };
   win.webContents.setWindowOpenHandler(({ url }) => { openWeb(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (ev, url) => { if (url !== win.webContents.getURL()) { ev.preventDefault(); openWeb(url); } });
   win.webContents.on('will-attach-webview', ev => ev.preventDefault());
