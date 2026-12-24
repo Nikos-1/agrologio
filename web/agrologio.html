@@ -594,7 +594,7 @@ const KIND_WORDS={tree:['δέντρ','δενδρ','αμυγδαλ','κερασ',
   field:['σιτ','κριθ','βρωμ','καλαμπ','τριφυλλ','μηδικ','βαμβακ','πατατ','ντοματ','λαχαν','κηπ','βικ','ρεβιθ','φακ','φασολ','κρεμμυδ','καρπουζ','πεπον','αγγουρ','κολοκυθ','ηλιαν','λιβαδ','βοσκ','σανο','ζωοτροφ','σπαραγγ','φραουλ']};
 const guessKind=nm=>{const w=normWord(nm);for(const k of ['field','vine','tree'])if(KIND_WORDS[k].some(x=>w.includes(normWord(x))))return k;return ''};
 const KIND_LABELS={tree:{plants:'δέντρα',plant1:'δέντρο'},vine:{plants:'κλήματα',plant1:'κλήμα'},field:{plants:'φυτά',plant1:'φυτό',noPlants:true}};
-const CROPS=new Proxy(CROPS_BASE,{get:(t,k)=>t[k]??(isCustomCrop(k)?{name:S.settings?.crops?.[k]?.name||'Άλλη καλλιέργεια',plants:'φυτά',plant1:'φυτό',...KIND_LABELS[S.settings?.crops?.[k]?.kind],kind:S.settings?.crops?.[k]?.kind||'',custom:true}:undefined)});
+const CROPS=new Proxy(CROPS_BASE,{get:(t,k)=>t[k]??(isCustomCrop(k)?{name:String(S.settings?.crops?.[k]?.name||'Άλλη καλλιέργεια').replace(/[<>&"'`]/g,'').slice(0,60)||'Άλλη καλλιέργεια',plants:'φυτά',plant1:'φυτό',...KIND_LABELS[S.settings?.crops?.[k]?.kind],kind:S.settings?.crops?.[k]?.kind||'',custom:true}:undefined)});
 const cropCls=c=>c==='olive'||c==='vine'||c==='none'?c:'other';
 const cropColor=c=>`var(--${c==='olive'||c==='vine'?c:c==='none'?'muted':'other'})`;
 const customCrops=()=>{const def=S.settings?.crops||{},o=Object.entries(def).filter(([k,v])=>isCustomCrop(k)&&v?.name);
