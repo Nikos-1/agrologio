@@ -148,3 +148,15 @@ test('new στρέμματα from a date: older years and costs keep the old siz
   assert.ok(!r.ops.some((o) => o.id === 'd'));
   assert.strictEqual(r.ops.find((o) => o.id === 'n').data.alloc[0].share, 0.75);
 });
+
+test('tree count: estimate from planting distances and where the number came from', () => {
+  const run = load('2026-12-31');
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(2.4,1.2,3,12))`)).n, 4042);
+  assert.strictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(6,6,0,10))`)).n, 278);
+  assert.strictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(0,6,0,10))`)).n, 0);
+  assert.strictEqual(run(`plantsSrcTxt({plants:179,plantsSrc:{how:'map',n:179,date:'2026-12-31'}})`), 'σημάδεμα στον χάρτη, 31/12/2026');
+  // Changed by hand later: the old source no longer applies.
+  assert.strictEqual(run(`plantsSrcTxt({plants:185,plantsSrc:{how:'map',n:179,date:'2026-12-31'}})`), '');
+  assert.strictEqual(run(`inPoly([0.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), true);
+  assert.strictEqual(run(`inPoly([1.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), false);
+});
