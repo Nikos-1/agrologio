@@ -117,3 +117,75 @@ test('carrying olives to the mill soon after the harvest stays in that harvest y
   assert.strictEqual(run(`!!lateHarvestTask('Μεταφορά στο ελαιουργείο',gapAt('A','2027-02-05'),'2027-02-05')`), false);
   assert.strictEqual(run(`!!lateHarvestTask('Κλάδεμα',gapAt('A','2026-12-05'),'2026-12-05')`), false);
 });
+
+test('new στρέμματα from a KML: a wrong old measurement changes the old years too', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-10', task: 'Συγκομιδή', harvestDone: true, fieldStr: 10, lines: [] },
+    d: { kind: 'farm', date: '2025-05-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const r = JSON.parse(run(`JSON.stringify(areaChange('A',15,''))`));
+  assert.deepStrictEqual(r.years, [2025]);
+  assert.strictEqual(r.farm, 1);
+  const h = r.ops.find((o) => o.id === 'h').data, d = r.ops.find((o) => o.id === 'd').data;
+  assert.strictEqual(h.fieldStr, 15);
+  run(`S.entries.set('d',${JSON.stringify(d)});S.fields.get('A').stremmata=15;memo.clear()`);
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(farmTargets(S.entries.get('d')).map(t=>Math.round(t.share*100)))`)), [60, 40]);
+});
+
+test('new στρέμματα from a date: older years and costs keep the old size', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-10', task: 'Συγκομιδή', harvestDone: true, lines: [] },
+    d: { kind: 'farm', date: '2025-05-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+    n: { kind: 'farm', date: '2026-03-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const r = JSON.parse(run(`JSON.stringify(areaChange('A',15,'2026-01-15'))`));
+  assert.deepStrictEqual(r.years, []);
+  assert.deepStrictEqual(r.kept, [2025]);
+  assert.strictEqual(r.farm, 1);
+  assert.strictEqual(r.ops.find((o) => o.id === 'h').data.fieldStr, 10);
+  assert.ok(!r.ops.some((o) => o.id === 'd'));
+  assert.strictEqual(r.ops.find((o) => o.id === 'n').data.alloc[0].share, 0.75);
+});
+
+test('a bought neighbouring field merges: it closes on the date, its part of later shared costs moves, the price is a cost', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: { ...olive('B'), stremmata: 5, kaek: '050011, 050012' }, C: olive('C') }, {
+    b1: { kind: 'work', fieldId: 'B', season: 2026, date: '2026-02-01', task: 'Κλάδεμα', lines: [{ cat: 'labor', amount: 50 }] },
+    n: { kind: 'farm', date: '2026-06-01', scope: 'all', alloc: [{ id: 'A', share: 0.4 }, { id: 'B', share: 0.2 }, { id: 'C', share: 0.4 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const a = JSON.parse(run(`JSON.stringify(areaApply('A',15,{from:'2026-03-01',how:'buy',amount:3000,merge:'B'}))`));
+  assert.strictEqual(a.log.merged, 'B');
+  assert.strictEqual(run(`kaeksJoin({kaeks:[{no:'050010',str:3}]},${JSON.stringify(a.log.kaeks)}).kaek`), '050010, 050011, 050012');
+  const byId = Object.fromEntries(a.ops.filter((o) => o.id).map((o) => [o.id, o.data]));
+  assert.deepStrictEqual(byId.n.alloc.map((t) => Math.round(t.share * 100) / 100), [0.6, 0, 0.4]);
+  assert.strictEqual(byId.B.ended.into, 'A');
+  const close = a.ops.find((o) => o.data?.task === 'Κλείσιμο χρονιάς').data;
+  assert.strictEqual(close.fieldId, 'B');
+  const buy = a.ops.find((o) => o.data?.task === 'Αγορά γης').data;
+  assert.strictEqual(buy.lines[0].amount, 3000);
+  run(`for(const o of ${JSON.stringify(a.ops)}){const id=o.id||entryId();(o.c==='fields'?S.fields:S.entries).set(id,o.data)}S.fields.get('A').stremmata=15;memo.clear()`);
+  assert.strictEqual(run(`rentNow(S.fields.get('B'))?.ended`), true);
+  assert.strictEqual(run(`stats().filter(s=>s.fieldId==='B').map(s=>s.season).join()`), '2026');
+  assert.strictEqual(run(`Math.round(stats().find(s=>s.fieldId==='A'&&s.season===2026).byCat.land)`), 3000);
+});
+
+test('tree count: estimate from planting distances and where the number came from', () => {
+  const run = load('2026-12-31');
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(2.4,1.2,3,12))`)).n, 4042);
+  assert.strictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(6,6,0,10))`)).n, 278);
+  assert.strictEqual(JSON.parse(run(`JSON.stringify(plantsFromDist(0,6,0,10))`)).n, 0);
+  assert.strictEqual(run(`plantsSrcTxt({plants:179,plantsSrc:{how:'map',n:179,date:'2026-12-31'}})`), 'σημάδεμα στον χάρτη, 31/12/2026');
+  // Changed by hand later: the old source no longer applies.
+  assert.strictEqual(run(`plantsSrcTxt({plants:185,plantsSrc:{how:'map',n:179,date:'2026-12-31'}})`), '');
+  assert.strictEqual(run(`inPoly([0.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), true);
+  assert.strictEqual(run(`inPoly([1.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), false);
+});
+
+test('«Ενώθηκε με» offers the field next door: shapes that touch are 0 m apart', () => {
+  const run = load('2026-12-31');
+  const sq = (x) => JSON.stringify([[x, 38], [x + 0.001, 38], [x + 0.001, 38.001], [x, 38.001]]);
+  assert.ok(run(`shapeGap(${sq(22)},${sq(22.001)})`) < 0.01);
+  assert.ok(Math.abs(run(`shapeGap(${sq(22)},${sq(22.002)})`) - 87.8) < 1);
+});
