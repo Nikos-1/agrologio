@@ -74,8 +74,8 @@
     "sql.js": "1.17.0"
   },
   "devDependencies": {
-    "@fontsource/commissioner": "5.3.1",
-    "@fontsource/literata": "5.3.1",
+    "@fontsource/commissioner": "6.0.0",
+    "@fontsource/literata": "6.0.0",
     "electron": "45.8.2",
     "electron-builder": "26.18.1",
     "jspdf": "4.2.1",
