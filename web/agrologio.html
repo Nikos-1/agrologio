@@ -1806,14 +1806,23 @@ function areaChange(fid,newStr,from,merge){const f=S.fields.get(fid),old=num(f?.
   return {ops,years:[...years].sort(),kept:[...kept].filter(y=>!years.has(y)).sort(),farm}}
 // The question «from when do the new στρέμματα apply» (KML import and the field form). P is the prefix of the ids.
 // Purchase/sale price (optional, Nick 31/12/2026): a purchase is a cost «Αγορά γης», a sale an income «Πώληση γης», in the field's year of that date. A purchase can be a neighbouring field already in the app: it closes then.
-function areaWhenHtml(P,fid){const r=areaChange(fid,num(S.fields.get(fid)?.stremmata)+1,''),hasOld=r.years.length||r.farm;
-  const others=fieldsSorted().filter(x=>x.id!==fid&&!rentNow(x));
+// Metres between two shapes (boundaries or points): the nearest field is offered first in «Ενώθηκε με» (Nick 31/12/2026).
+function shapeGap(a,b){if(!a.length||!b.length)return Infinity;const k=111320*Math.cos(a[0][1]*Math.PI/180),xy=q=>[q[0]*k,q[1]*111320];const A=a.map(xy),B=b.map(xy);
+  const seg=(p,u,v)=>{const dx=v[0]-u[0],dy=v[1]-u[1],l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p[0]-u[0])*dx+(p[1]-u[1])*dy)/l)):0;return Math.hypot(p[0]-u[0]-t*dx,p[1]-u[1]-t*dy)};
+  const near=(P,Q)=>Math.min(...P.map(p=>Q.length<2?Math.hypot(p[0]-Q[0][0],p[1]-Q[0][1]):Math.min(...Q.map((u,i)=>seg(p,u,Q[(i+1)%Q.length])))));
+  return Math.min(near(A,B),near(B,A))}
+const shapeOf=f=>{const c=parseCoords(f?.boundary);if(c.length>=3)return c;const p=f&&fieldPoint(f);return p?[p]:[]};
+function areaWhenHtml(P,fid,coords){const r=areaChange(fid,num(S.fields.get(fid)?.stremmata)+1,''),hasOld=r.years.length||r.farm;
+  const me=coords&&coords.length?coords:shapeOf(S.fields.get(fid));
+  const others=fieldsSorted().filter(x=>x.id!==fid&&!rentNow(x)).map(x=>({...x,gap:shapeGap(me,shapeOf(x))})).sort((a,b)=>a.gap-b.gap);
+  // Touching or a few metres apart (boundaries), or a point within 150 m: offered as the one it was merged with; the user can change it.
+  const sug=others.find(x=>x.gap<(parseCoords(x.boundary).length>=3&&me.length>=3?25:150));
   return `<div class="stack areawhen" id="${P}W" style="gap:4px"><b>Από πότε ισχύουν τα νέα στρέμματα;</b>
     <label class="check"><input type="radio" name="${P}From" value="all"> <span><b>Από την αρχή</b>: ήταν λάθος η παλιά μέτρηση.${hasOld?' Αλλάζουν και οι παλιές χρονιές.':''}</span></label>
     <label class="check"><input type="radio" name="${P}From" value="date"> <span><b>Από</b> <input type="date" id="${P}D" value="${today()}" style="width:auto;display:inline-block">: αγοράστηκε ή πουλήθηκε κομμάτι.${hasOld?' Ό,τι είναι πριν μένει με τα παλιά στρέμματα.':''}</span></label>
     <div class="stack" id="${P}Buy" style="gap:6px;margin-left:30px" hidden>
       <label class="check"><span id="${P}AmtL">Τιμή αγοράς (€)</span> <input id="${P}Amt" type="number" min="0" step="any" inputmode="decimal" placeholder="προαιρετικό" style="width:9em;display:inline-block"></label>
-      ${others.length?`<label class="check" id="${P}MgL"><span>Ενώθηκε με</span> <select id="${P}Mg" style="width:auto;max-width:100%"><option value="">κανένα από τα αγροτεμάχια μου</option>${others.map(x=>`<option value="${x.id}">${esc(x.name)} (${nf.format(num(x.stremmata))} στρ.)</option>`).join('')}</select></label>`:''}
+      ${others.length?`<label class="check" id="${P}MgL"><span>Ενώθηκε με</span> <select id="${P}Mg" style="width:auto;max-width:100%"><option value="">κανένα από τα αγροτεμάχια μου</option>${others.map(x=>`<option value="${x.id}"${x===sug?' selected':''}>${esc(x.name)} (${nf.format(num(x.stremmata))} στρ.)${x===sug?' · είναι δίπλα':''}</option>`).join('')}</select></label>`:''}
       <p class="note" id="${P}MgN" hidden></p>
       <p class="note" id="${P}AmtN">Μπαίνει στα έξοδα του αγροτεμαχίου, στη χρονιά αυτής της ημερομηνίας.</p></div>
     <p class="note" id="${P}Sum">Διάλεξε ένα από τα δύο.</p></div>`}
@@ -1865,7 +1874,7 @@ function kmExtra(i){const p=kmlPending[i],el=$('#kmX'+i),fid=$('#km'+i).value,f=
     ${diff?`<label class="check"><input type="checkbox" id="kmS${i}" checked> <span>Να αλλάξουν τα στρέμματα: ${nf.format(old)} → <input id="kmSv${i}" type="number" min="0" step="any" inputmode="decimal" value="${map}" style="width:6.5em;display:inline-block"> στρ.</span></label>`
       :`<span class="note">Στρέμματα ${nf.format(old)}: ο χάρτης βγάζει τα ίδια, δεν αλλάζουν.</span>`}
     ${pl?`<label class="check"><span>${esc(pl[0].toUpperCase()+pl.slice(1))}:</span> <input id="kmP${i}" type="number" min="0" step="1" inputmode="numeric" value="${num(f.plants)}" style="width:7em;display:inline-block"> <span class="note">άλλαξέ τα αν άλλαξαν</span></label>`:''}
-    ${diff?areaWhenHtml(P,fid):''}</div>`;
+    ${diff?areaWhenHtml(P,fid,p.coords):''}</div>`;
   const upd=()=>{const on=$('#kmS'+i)?.checked;if($('#'+P+'W'))$('#'+P+'W').hidden=!on;if($('#kmSv'+i))$('#kmSv'+i).disabled=!on;if(on)areaWhenSync(P,fid,r1(num($('#kmSv'+i).value)))};
   el.querySelectorAll('input,select').forEach(x=>{x.addEventListener('change',upd);x.addEventListener('input',upd)});upd()}
 function kmArea(i){const p=kmlPending[i],fid=$('#km'+i).value,f=S.fields.get(fid),old=num(f?.stremmata);const out={ops:[],str:old,plants:f?.plants??0,log:null};if(!f||p.coords.length<3)return out;

@@ -182,3 +182,10 @@ test('tree count: estimate from planting distances and where the number came fro
   assert.strictEqual(run(`inPoly([0.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), true);
   assert.strictEqual(run(`inPoly([1.5,0.5],[[0,0],[1,0],[1,1],[0,1]])`), false);
 });
+
+test('«Ενώθηκε με» offers the field next door: shapes that touch are 0 m apart', () => {
+  const run = load('2026-12-31');
+  const sq = (x) => JSON.stringify([[x, 38], [x + 0.001, 38], [x + 0.001, 38.001], [x, 38.001]]);
+  assert.ok(run(`shapeGap(${sq(22)},${sq(22.001)})`) < 0.01);
+  assert.ok(Math.abs(run(`shapeGap(${sq(22)},${sq(22.002)})`) - 87.8) < 1);
+});
