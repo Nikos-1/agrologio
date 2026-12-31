@@ -657,6 +657,7 @@ const CATS=[
  {id:'lube',name:'Λιπαντικά',unit:'€',color:'#a07d3c'},
  {id:'vfees',name:'Ασφάλεια, ΚΤΕΟ, τέλη οχημάτων',unit:'€',color:'#6a7fa0',farmOnly:true},
  {id:'rent',name:'Μίσθωμα χωραφιού',unit:'€',color:'#6b5b95'},
+ {id:'land',name:'Αγορά γης',unit:'€',color:'#7d6b4f'},
  {id:'other',name:'Λοιπά',unit:'€',color:'#8f8f8f'}];
 const CAT=Object.fromEntries(CATS.map(c=>[c.id,c]));
 const INCOME=[
@@ -667,6 +668,7 @@ const INCOME=[
  {id:'subsidy',name:'Επιδότηση',unit:'€'},
  {id:'elga',name:'Αποζημίωση ΕΛΓΑ',unit:'€'},
  {id:'rentin',name:'Ενοίκιο χωραφιού',unit:'€'},
+ {id:'landsale',name:'Πώληση γης',unit:'€'},
  {id:'other',name:'Λοιπά έσοδα',unit:'€'}];
 const INC=Object.fromEntries(INCOME.map(c=>[c.id,c]));
 const SALE_KINDS=new Set(['oil','olives','grapes','produce']);
@@ -699,7 +701,7 @@ const farmSub=e=>e.kind==='income'&&e.fieldId===FARM&&e.incomeKind==='subsidy';
 // The στρέμματα of a field in year y: those kept with its closed year, else today's.
 const strIn=(id,y)=>{for(const e of fieldEntries(id))if(e.kind==='work'&&e.harvestDone&&e.season===y&&e.fieldStr!=null)return num(e.fieldStr);return num(S.fields.get(id)?.stremmata)};
 function farmSubSplit(y,crop,amount){const had=new Set();for(const e of S.entries.values())if(e.season===y&&e.fieldId!==FARM)had.add(e.fieldId);
-  const fs=[...S.fields].filter(([id,f])=>{if(f.crop==='none'||(crop&&f.crop!==crop)||!(strIn(id,y)>0))return false;const r=rentOfSeason(id,y);if(r&&r.subsidy!=='owner')return false;const o=openSeason(id);return o===y||(o>y&&had.has(id))});
+  const fs=[...S.fields].filter(([id,f])=>{if(f.crop==='none'||(crop&&f.crop!==crop)||!(strIn(id,y)>0))return false;if(f.ended&&y>num(f.ended.season))return false;const r=rentOfSeason(id,y);if(r&&r.subsidy!=='owner')return false;const o=openSeason(id);return o===y||(o>y&&had.has(id))});
   const tot=fs.reduce((a,[id])=>a+strIn(id,y),0);return tot?fs.map(([id])=>({id,amt:Math.round(amount*strIn(id,y)/tot*100)/100})):[]}
 const incUnit=e=>e.unit||'κιλά';
 const UNIT_ONE={'κιλά':'κιλό','λίτρα':'λίτρο','τεμάχια':'τεμάχιο'};
@@ -791,7 +793,9 @@ const fieldEntries=fid=>byField().get(fid)||[];
    While rented it is left out of new work, the Overview cards, the shared costs and the area worked. Its own years count from the start
    of the rental: the first is the season after the one closed on the start day (season0), then one more every 12 months. */
 const rentals=f=>Array.isArray(f?.rentOut)?f.rentOut.filter(r=>isDate(r.from)):[];
-const rentAt=(f,d)=>rentals(f).find(r=>r.from<=d&&(!isDate(r.to)||d<=r.to))||null;
+// A field merged into a neighbour (f.ended) is inactive from that date on, like a rental with no end (it has no rental year).
+const rentAt=(f,d)=>rentals(f).find(r=>r.from<=d&&(!isDate(r.to)||d<=r.to))||(isDate(f?.ended?.date)&&d>=f.ended.date?{from:f.ended.date,to:'',ended:true}:null);
+const rentedOut=f=>{const r=rentNow(f);return !!r&&!r.ended};
 const rentNow=f=>rentAt(f,today());
 function rentSeason(r,d){let n=+d.slice(0,4)-+r.from.slice(0,4);if(d.slice(5)<r.from.slice(5))n--;return num(r.season0)+Math.max(0,n)}
 const rentLast=r=>rentSeason(r,isDate(r.to)&&r.to<today()?r.to:today());
@@ -867,7 +871,7 @@ function stats(){
       if(HARVEST.has(e.task)){s.kgFruit+=num(e.kgFruit);s.kgOil+=num(e.kgOil);(s.hv??=[]).push([e.date,num(e.kgFruit)])} if(MILL.has(e.task)){if(e.date>(s.lastMill||''))s.lastMill=e.date;s.mFruit+=num(e.kgFruit);s.mOil+=num(e.kgOil);s.millKept+=num(e.millKeptKg);s.home+=num(e.homeKg);s.stored+=num(e.storedKg)} if(e.harvestDone){s.closed=true;if(e.fieldStr!=null)s.str=num(e.fieldStr)}}
     else{const a=num(e.amount);if(e.incomeKind==='subsidy')s.subsidyManual=(s.subsidyManual||0)+a;else if(['oil','olives','grapes','produce'].includes(e.incomeKind)){s.sales+=a;if(e.incomeKind==='oil'){s.oilSoldKg+=num(e.qty);s.oilSoldAmt+=a}}else{s.otherInc+=a;if(e.incomeKind==='rentin'){s.rentInc=(s.rentInc||0)+a;if(num(e.qty)){s.stored+=num(e.qty);s.rentOil=(s.rentOil||0)+num(e.qty)}}}}
   }
-  for(const id of S.fields.keys())get(id,openSeason(id));
+  for(const [id,f] of S.fields){const y=openSeason(id);if(!(f.ended&&y>num(f.ended.season)))get(id,y)}
   for(const e of S.entries.values())if(farmSub(e)&&e.season)for(const p of farmSubSplit(e.season,e.subCrop||'',num(e.amount))){const s=get(p.id,e.season);s.subsidyManual=(s.subsidyManual||0)+p.amt;s.farmSub=(s.farmSub||0)+p.amt}
   for(const s of map.values()){
     const f=S.fields.get(s.fieldId);
@@ -1172,7 +1176,7 @@ function renderHome(){if(document.activeElement?.closest('#remForm,#dpForm,#home
   const fs=fieldsSorted();
   if(!fs.length){el.innerHTML=guideHtml(fs)||`<div class="card empty"><h2>Ξεκίνα από τα αγροτεμάχια σου</h2><p>Πρόσθεσε κάθε αγροτεμάχιο με την καλλιέργεια, τα στρέμματα και τον αριθμό δέντρων ή κλιμάτων. Μπορείς να τα φέρεις και από το Google Earth με αρχείο KML.</p><button class="primary" data-act="addField">+ Πρώτο αγροτεμάχιο</button></div>`;return}
   const st=stats(),gs=homeGroups(fs,st);
-  const sumStr=a=>a.reduce((x,f)=>x+num(f.stremmata),0),out=fs.filter(f=>rentNow(f)),act=fs.filter(f=>!rentNow(f));
+  const sumStr=a=>a.reduce((x,f)=>x+num(f.stremmata),0),out=fs.filter(rentedOut),act=fs.filter(f=>!rentNow(f));
   const areaBy=cropKeys().filter(c=>c!=='none').map(c=>[c,sumStr(act.filter(f=>f.crop===c))]).filter(([,a])=>a>0);
   const areaAll=areaBy.reduce((a,[,x])=>a+x,0),areaNone=sumStr(act.filter(f=>f.crop==='none')),areaOut=sumStr(out),areaHeld=sumStr(fs),areaLeased=sumStr(fs.filter(f=>f.tenure==='rent'));
   const tn=gs.reduce((a,g)=>a+g.net,0);
@@ -1182,7 +1186,7 @@ function renderHome(){if(document.activeElement?.closest('#remForm,#dpForm,#home
   <div class="row hometools"><button type="button" data-act="remNew">+ Υπενθύμιση</button><button class="primary" data-act="newEntry">+ Νέα καταχώριση</button></div>
   ${remFormHtml()}${remindersHtml()}${debtsHtml()}
   ${gs.length?`<div class="grid kgrid">${gs.map(kpiHtml).join('')}</div>${tot}${gs.map(millHtml).join('')}`:''}
-  ${fieldTableHtml(fs.filter(f=>!rentNow(f)),st)}${rentedHtml(fs.filter(f=>rentNow(f)),st)}
+  ${fieldTableHtml(fs.filter(f=>!rentNow(f)),st)}${rentedHtml(fs.filter(rentedOut),st)}
   <div class="grid home-side">${recentHtml()}${wxF?'<div class="card" id="homeWx"><h2>Καιρός</h2><p class="note">Φορτώνω τον καιρό…</p></div>':''}${lastYearHtml()}${oilHtml(st)}${dieselHtml()}</div>
   ${profitBarsHtml(fs,st)}
   <div class="card areas"><span class="label">Έκταση</span>${areaOut||areaLeased||areaNone?`<p class="note" style="margin:0">Συνολική έκταση που κατέχεις: <b>${nf.format(areaHeld)} στρ.</b>${areaLeased?` (ιδιόκτητα ${nf.format(areaHeld-areaLeased)} · μισθωμένα ${nf.format(areaLeased)})`:''}${areaOut?` · νοικιασμένα σε άλλους <b>${nf.format(areaOut)} στρ.</b>`:''}</p>`:''}<div class="areagrid"><div><span class="big">${nf.format(areaAll)} στρ.</span><span class="note">συνολική καλλιεργήσιμη έκταση${areaNone?` · και ${nf.format(areaNone)} στρ. χωρίς καλλιέργεια`:''}</span></div>${areaBy.map(([c,a])=>`<div>${cropChip(c)}<span class="areanum">${nf.format(a)} στρ.</span></div>`).join('')}</div></div>`;
@@ -1191,7 +1195,7 @@ function renderHome(){if(document.activeElement?.closest('#remForm,#dpForm,#home
 
 function renderFieldSelects(){
   const fs=fieldsSorted();
-  const op=f=>`<option value="${f.id}">${esc(f.name)} (${CROPS[f.crop]?.name})</option>`,out=fs.filter(f=>rentNow(f));
+  const op=f=>`<option value="${f.id}">${esc(f.name)} (${CROPS[f.crop]?.name})</option>`,out=fs.filter(rentedOut);
   const opts=fs.filter(f=>!rentNow(f)).map(op).join('')+(out.length?`<optgroup label="Νοικιασμένα σε άλλους (μόνο ενοίκιο)">${out.map(op).join('')}</optgroup>`:'');
   const ef=$('#eField'),v=ef.value;ef.innerHTML=fs.length?'<option value="" disabled>Διάλεξε αγροτεμάχιο…</option>'+opts+(fs.some(f=>f.crop==='olive'&&!rentNow(f))?`<option value="${MILL_PICK}">Άλεση ελιάς (από ένα ή περισσότερα αγροτεμάχια)</option>`:'')+`<option value="${FARM}">Όλο το κτήμα (κοινό έξοδο ή πώληση από όλα)</option>`:'<option value="">Πρόσθεσε πρώτα ένα αγροτεμάχιο</option>';if(v&&(S.fields.has(v)||(v===FARM&&fs.length)))ef.value=v;else ef.value='';
   renderLogControls();const seasons=allSeasons();
@@ -1473,7 +1477,7 @@ function renderFields(){
   if(!fs.length){el.innerHTML=`<div class="card empty" style="grid-column:1/-1"><p>Δεν έχεις αγροτεμάχια ακόμα. Πρόσθεσε ένα ή φέρε τα όρια από το Google Earth.</p></div>`;return}
   el.innerHTML=fs.map(f=>{const c=parseCoords(f.boundary);const n=[...S.entries.values()].filter(e=>e.fieldId===f.id).length;
     return `<div class="card">
-      <div class="row" style="gap:12px;flex-wrap:nowrap">${shapeSvg(f)}<div style="min-width:0"><h3>${esc(f.name)}</h3><div class="row" style="gap:6px;margin-top:4px">${cropChip(f.crop)}${f.example?'<span class="chip ex">παράδειγμα</span>':''}${rentNow(f)?'<span class="chip rented">νοικιασμένο</span>':''}</div></div></div>
+      <div class="row" style="gap:12px;flex-wrap:nowrap">${shapeSvg(f)}<div style="min-width:0"><h3>${esc(f.name)}</h3><div class="row" style="gap:6px;margin-top:4px">${cropChip(f.crop)}${f.example?'<span class="chip ex">παράδειγμα</span>':''}${(r=>!r?'':r.ended?`<span class="chip">ενώθηκε${S.fields.get(f.ended.into)?' με «'+esc(S.fields.get(f.ended.into).name)+'»':''}</span>`:'<span class="chip rented">νοικιασμένο</span>')(rentNow(f))}</div></div></div>
       <dl class="kv">
         <dt>Στρέμματα</dt><dd>${nf.format(num(f.stremmata))}${c.length>=3?` <span class="note">(χάρτης ≈ ${nf.format(areaStr(c))})</span>`:''}</dd>
         ${CROPS[f.crop].noPlants?'':`<dt>${CROPS[f.crop].plants[0].toUpperCase()+CROPS[f.crop].plants.slice(1)}</dt><dd>${num(f.plants)}${num(f.stremmata)?` <span class="note">(${nf.format(num(f.plants)/num(f.stremmata))}/στρ.)</span>`:''}</dd>`}
@@ -1481,6 +1485,9 @@ function renderFields(){
         <dt>Άρδευση</dt><dd>${f.irrigated?'Ναι':'Όχι'}</dd>
         <dt>Καταχωρίσεις</dt><dd>${n}</dd>
         ${(si=>si?`<dt>Χρονιά</dt><dd>${si.state==='ready'&&si.after?`${seasonName(si.y-1)} <span class="note">(τέλος συγκομιδής ${fmtDate(si.after)})</span>`:seasonName(si.y)}${si.state==='started'?` <span class="note">(${si.from>today()?'ξεκινά':'από'} ${fmtDate(si.from)})</span>`:si.state==='harvest'?' <span class="note">(συγκομιδή σε εξέλιξη)</span>':''}</dd>`:'')(startInfo(f.id))}
+        ${kaeksOf(f).length?`<dt>ΚΑΕΚ</dt><dd>${kaeksOf(f).map(k=>esc(k.no)+(k.str?` <span class="note">(${nf.format(num(k.str))} στρ.)</span>`:'')).join('<br>')}</dd>`:''}
+        ${f.ended?`<dt>Ενώθηκε</dt><dd>${S.fields.get(f.ended.into)?'με «'+esc(S.fields.get(f.ended.into).name)+'» ':''}στις ${fmtDate(f.ended.date)}</dd>`:''}
+        ${(f.areaLog||[]).length?`<dt>Αλλαγές έκτασης</dt><dd>${f.areaLog.map(areaLogTxt).join('<br>')}</dd>`:''}
         ${(r=>r?`<dt>Ενοικίαση</dt><dd>${r.tenant?esc(r.tenant)+', ':''}${fmtDate(r.from)} – ${r.to?fmtDate(r.to):'…'}</dd>`:'')(rentEditable(f))}
       </dl>
       <div class="row">${lmapById.has(f.id)?`<button data-act="mapZoom" data-arg="${f.id}">Στον χάρτη</button>`:''}${mapsLinks(f)}<button data-act="openFieldForm" data-arg="${f.id}">Αλλαγή</button>${(si=>!si||si.state==='rented'?'':si.marker?`<button data-act="seasonUndo" data-arg="${f.id}">Ακύρωση έναρξης ${seasonName(si.y)}</button>`:si.state==='started'?'':`<button data-act="seasonStart" data-arg="${f.id}">Έναρξη νέας χρονιάς</button>`)(startInfo(f.id))}</div>
@@ -1491,7 +1498,7 @@ function renderFields(){
 // Where a field stands: «ready» (harvest finished, next year not started), «harvest» (a harvest of the running year is logged but not finished),
 // «started» (the running year already has entries, or a start), «rented».
 const START_TASK='Έναρξη νέας χρονιάς';
-function startInfo(fid){const f=S.fields.get(fid);if(!f||f.crop==='none')return null;if(rentNow(f))return {state:'rented'};
+function startInfo(fid){const f=S.fields.get(fid);if(!f||f.crop==='none')return null;{const r=rentNow(f);if(r)return r.ended?null:{state:'rented'}}
   const o=openSeason(fid),es=fieldEntries(fid).filter(e=>e.season===o&&isDate(e.date)),marker=es.find(e=>e.start)||null;
   const H=fieldEntries(fid).filter(e=>e.kind==='work'&&e.harvestDone&&e.season===o-1).sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(es.some(e=>e.kind==='work'&&HARVEST.has(e.task)&&!e.harvestDone))return {state:'harvest',y:o,last:es.map(e=>e.date).sort().pop()};
@@ -1548,10 +1555,13 @@ function openFieldForm(id){
       <label class="f">Ποικιλία<input id="fVar" value="${esc(f.variety)}" placeholder="π.χ. Κορωνέικη"></label>
       <label class="f">Θέση (γεωγρ. πλάτος, μήκος)<input id="fLatLon" value="${p&&!c.length?p[1].toFixed(6)+', '+p[0].toFixed(6):''}" placeholder="${c.length?'Από το όριο KML':'π.χ. 37,0412 22,1143'}" ${c.length?'disabled':''}></label>
     </div>
+    <div id="fStrWhen"></div>
+    ${f.ended?`<p class="note">Ενώθηκε${S.fields.get(f.ended.into)?' με «'+esc(S.fields.get(f.ended.into).name)+'»':''} στις ${fmtDate(f.ended.date)}: δεν παίρνει νέες εργασίες, οι παλιές του χρονιές μένουν. <button type="button" class="ghost" id="fUnmerge">Αναίρεση ένωσης</button></p>`:''}
     <label class="check"><input type="checkbox" id="fIrr" ${f.irrigated?'checked':''}> Αρδευόμενο</label>
     <details class="osde"${f.kaek||f.eaeNo||f.tenure==='rent'?' open':''}><summary>Στοιχεία ΟΣΔΕ και ιδιοκτησία</summary>
       <div class="fields" style="margin-top:8px">
-        <label class="f">ΚΑΕΚ<input id="fKaek" value="${esc(f.kaek||'')}" placeholder="Κτηματολόγιο, αν υπάρχει"></label>
+        <div class="f" style="grid-column:1/-1"><span>ΚΑΕΚ <span class="note">(ένα χωράφι μπορεί να έχει πολλά)</span></span><div class="stack" id="fKaeks" style="gap:6px">${(kaeksOf(f).length?kaeksOf(f):[{no:''}]).map(kaekRow).join('')}</div>
+          <div class="row" style="gap:8px"><button type="button" class="ghost" id="fKaekAdd">+ Κι άλλο ΚΑΕΚ</button><span class="note" id="fKaekSum"></span></div></div>
         <label class="f">Αρ. αγροτεμαχίου ΕΑΕ<input id="fEae" value="${esc(f.eaeNo||'')}" placeholder="Από τη δήλωση στο myAGRO"></label>
         <label class="f">Ιδιοκτησία<select id="fTenure"><option value="own">Ιδιόκτητο</option><option value="rent"${f.tenure==='rent'?' selected':''}>Μισθωμένο</option></select></label>
         <label class="f fRentOnly">Μίσθωμα τον χρόνο (€)<input id="fRent" type="number" min="0" step="any" inputmode="decimal" value="${esc(f.rent??'')}"></label>
@@ -1564,6 +1574,8 @@ function openFieldForm(id){
     <label class="f">Σημειώσεις<textarea id="fNote">${esc(f.notes)}</textarea></label>
     <div class="row"><button class="primary" type="submit">Αποθήκευση</button><button type="button" id="fCancel">Ακύρωση</button>${id?'<button type="button" class="danger" id="fDel">Διαγραφή</button>':''}</div>
   </form>`;
+  {const box=$('#fKaeks');box.addEventListener('input',kaekSync);box.addEventListener('click',e=>{const b=e.target.closest('.kDel');if(b){b.parentElement.remove();kaekSync()}});
+    $('#fKaekAdd').onclick=()=>{box.insertAdjacentHTML('beforeend',kaekRow({no:''}));box.lastElementChild.querySelector('.kNo').focus();kaekSync()};$('#fStr').addEventListener('input',kaekSync);kaekSync()}
   const tenure=()=>card.querySelectorAll('.fRentOnly').forEach(x=>x.hidden=$('#fTenure').value!=='rent');$('#fTenure').onchange=tenure;tenure();
   bindRentOutForm(f,id);
   // Custom crops: the kind decides whether to ask for trees, vines or nothing. A typed name suggests a kind until the user picks one.
@@ -1576,6 +1588,13 @@ function openFieldForm(id){
   $('#fKind').onchange=()=>{kindTouched=true;setPl()};
   $('#fCropNew').oninput=()=>{if(kindTouched)return;const g=guessKind($('#fCropNew').value);if(g){$('#fKind').value=g;setPl()}};
   $('#fCancel').onclick=()=>{card.hidden=true};
+  // New στρέμματα by hand: the same question as the KML import (Nick 31/12/2026).
+  if(id){const sw=()=>{const v=num($('#fStr').value),box=$('#fStrWhen');if(!$('#fStr').value||v===num(f.stremmata)||v<0){box.innerHTML='';return}
+      if(!$('#faW')){box.innerHTML=areaWhenHtml('fa',id);box.querySelectorAll('input,select').forEach(x=>{x.addEventListener('change',sw);x.addEventListener('input',sw)})}areaWhenSync('fa',id,v)};
+    $('#fStr').addEventListener('input',sw)}
+  if($('#fUnmerge'))$('#fUnmerge').onclick=async()=>{const e=f.ended,ops=[{c:'fields',id,data:{...Object.fromEntries(Object.entries(f).filter(([k])=>k!=='ended')),updatedAt:Date.now()}}];
+    if(e.closeId&&S.entries.has(e.closeId))ops.push({c:'entries',id:e.closeId,del:true});
+    try{await writeMany(ops);card.hidden=true;toast('Η ένωση αναιρέθηκε. Τα στρέμματα του άλλου αγροτεμαχίου άλλαξέ τα με το χέρι, αν χρειάζεται')}catch(err){toast('Δεν αποθηκεύτηκε: '+(err.message||err.code))}};
   let dropB=false;if($('#fDropB'))$('#fDropB').onclick=e=>{dropB=true;e.target.parentElement.textContent='Το όριο θα αφαιρεθεί με την αποθήκευση.'};
   // Deleting a field takes its entries with it (one confirmation, with undo).
   if(id)$('#fDel').onclick=async e=>{const mine=[...S.entries.entries()].filter(([,x])=>x.fieldId===id);const n=mine.length;
@@ -1597,10 +1616,12 @@ function openFieldForm(id){
     if(isCustomCrop(crop)&&S.settings.crops?.[crop]&&S.settings.crops[crop].kind!==$('#fKind').value){
       try{await db.doc('settings/main').set({...S.settings,crops:{...S.settings.crops,[crop]:{...S.settings.crops[crop],kind:$('#fKind').value}}})}catch(e){toast('Δεν αποθηκεύτηκε η καλλιέργεια: '+(e.message||e.code));return}}
     const d={name:$('#fName').value.trim(),crop,stremmata:num($('#fStr').value),plants:CROPS[crop]?.noPlants||(isCustomCrop(crop)&&$('#fKind').value==='field')?0:Math.round(num($('#fPlants').value)),variety:$('#fVar').value.trim(),irrigated:$('#fIrr').checked,notes:$('#fNote').value.trim(),
-      kaek:$('#fKaek').value.trim(),eaeNo:$('#fEae').value.trim(),tenure:$('#fTenure').value,rent:$('#fTenure').value==='rent'?num($('#fRent').value):0,leaseEnd:$('#fTenure').value==='rent'?$('#fLeaseEnd').value:'',boundary:dropB?'':(f.boundary||''),example:!!f.example,updatedAt:Date.now()};
+      ...kaeksForm(),eaeNo:$('#fEae').value.trim(),tenure:$('#fTenure').value,rent:$('#fTenure').value==='rent'?num($('#fRent').value):0,leaseEnd:$('#fTenure').value==='rent'?$('#fLeaseEnd').value:'',boundary:dropB?'':(f.boundary||''),example:!!f.example,updatedAt:Date.now()};
     if(!d.boundary&&ll){d.lat=ll[0];d.lon=ll[1]}else{d.lat=null;d.lon=null}
-    if(id&&num(f.stremmata)!==d.stremmata){const keep=[...S.entries].filter(([,e])=>e.fieldId===id&&e.harvestDone&&e.fieldStr==null).map(([eid,e])=>({c:'entries',id:eid,data:{...e,fieldStr:num(f.stremmata)}}));
-      if(keep.length)try{await writeMany(keep)}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code));return}}
+    if(f.ended)d.ended=f.ended;if(f.areaLog)d.areaLog=f.areaLog;
+    if(id&&num(f.stremmata)!==d.stremmata){const w=areaWhenRead('fa',id,d.stremmata,d.name||f.name);if(w.err){toast(w.err);$('#faW')?.scrollIntoView({block:'center'});return}
+      const a=areaApply(id,d.stremmata,w);d.areaLog=[...(f.areaLog||[]),a.log];if(a.log.kaeks)Object.assign(d,kaeksJoin(d,a.log.kaeks));
+      if(a.ops.length)try{await writeMany(a.ops)}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code));return}}
     if(f.createdAt)d.createdAt=f.createdAt;
     const ro=rentOutFromForm(id,f,d);if(!ro)return;d.rentOut=ro.list;if(!d.rentOut.length)delete d.rentOut;
     try{if(ro.ops.length)await writeMany(ro.ops);if(id)await db.doc('fields/'+id).set(d);else await db.collection('fields').add({...d,createdAt:Date.now()});card.hidden=true;toast(ro.msg||'Αποθηκεύτηκε')}catch(e){toast('Δεν αποθηκεύτηκε: '+(e.message||e.code))}};
@@ -1609,7 +1630,7 @@ function openFieldForm(id){
 
 /* ---------- renting a field out ---------- */
 // The rental the form shows: the one running today, else one that starts later.
-const rentEditable=f=>rentNow(f)||rentals(f).find(r=>r.from>today())||null;
+const rentEditable=f=>(rentedOut(f)?rentNow(f):null)||rentals(f).find(r=>r.from>today())||null;
 function rentOutFormHtml(f){const r=rentEditable(f),past=rentals(f).filter(x=>x!==r&&isDate(x.to)&&x.to<today()).sort((a,b)=>b.from.localeCompare(a.from));
   const ol=(f.crop||'olive')==='olive';
   return `<details class="osde" id="fRoBox"${r?' open':''}><summary>Ενοικίαση σε άλλον${r?` · <span class="chip rented">νοικιασμένο</span>`:''}</summary>
@@ -1660,12 +1681,14 @@ function rentOutFromForm(id,f,d){const cur=rentEditable(f),others=rentals(f).fil
 
 // Νέα στρέμματα για υπάρχον αγροτεμάχιο (Nick 31/12/2026). from '' = ήταν λάθος η παλιά μέτρηση: αλλάζουν και οι παλιές χρονιές και τα κοινά έξοδα.
 // from = ημερομηνία = αγοράστηκε ή πουλήθηκε κομμάτι: ό,τι είναι πριν από αυτή μένει με τα παλιά στρέμματα (παγώνει τώρα, αν δεν είχε παγώσει).
-function areaChange(fid,newStr,from){const f=S.fields.get(fid),old=num(f?.stremmata),ops=[],years=new Set(),kept=new Set();let farm=0;
+function areaChange(fid,newStr,from,merge){const f=S.fields.get(fid),old=num(f?.stremmata),ops=[],years=new Set(),kept=new Set();let farm=0;
   if(!f||!(newStr>=0)||newStr===old)return {ops,years:[],kept:[],farm:0};
   const after=d=>!from||String(d||'')>=from;
   for(const [id,e] of S.entries){let d=null;
     if(e.kind==='farm'){const a=Array.isArray(e.alloc)?e.alloc:null;
-      if(after(e.date)){if(a){const t=a.find(t=>t.id===fid&&num(t.share)>0);if(t&&old>0){d={...e,alloc:a.map(t=>t.id===fid?{...t,share:num(t.share)*newStr/old}:t)};farm++}}
+      if(after(e.date)){if(a){const t=a.find(t=>t.id===fid&&num(t.share)>0),m=merge&&a.find(t=>t.id===merge&&num(t.share)>0);
+          // A merged neighbour's part is now inside this field's new στρέμματα: it drops out, so nothing counts twice.
+          if(t&&old>0||m){d={...e,alloc:a.map(t=>t.id===fid&&old>0?{...t,share:num(t.share)*newStr/old}:t.id===merge?{...t,share:0}:t)};if(t)farm++}}
         else if(computeAlloc(e.scope,e.date).some(t=>t.id===fid))farm++}
       else if(!a){const c=computeAlloc(e.scope,e.date);if(c.length)d={...e,alloc:c}}}
     else if(e.fieldId===fid){
@@ -1673,6 +1696,53 @@ function areaChange(fid,newStr,from){const f=S.fields.get(fid),old=num(f?.stremm
       if(e.products?.length){const b=d||e;if(after(e.date)){if(num(b.sprayStr??old)===old)d={...b,sprayStr:newStr}}else if(b.sprayStr==null)d={...b,sprayStr:old}}}
     if(d)ops.push({c:'entries',id,data:{...d,updatedAt:Date.now()}})}
   return {ops,years:[...years].sort(),kept:[...kept].filter(y=>!years.has(y)).sort(),farm}}
+// The question «from when do the new στρέμματα apply» (KML import and the field form). P is the prefix of the ids.
+// Purchase/sale price (optional, Nick 31/12/2026): a purchase is a cost «Αγορά γης», a sale an income «Πώληση γης», in the field's year of that date. A purchase can be a neighbouring field already in the app: it closes then.
+function areaWhenHtml(P,fid){const r=areaChange(fid,num(S.fields.get(fid)?.stremmata)+1,''),hasOld=r.years.length||r.farm;
+  const others=fieldsSorted().filter(x=>x.id!==fid&&!rentNow(x));
+  return `<div class="stack areawhen" id="${P}W" style="gap:4px"><b>Από πότε ισχύουν τα νέα στρέμματα;</b>
+    <label class="check"><input type="radio" name="${P}From" value="all"> <span><b>Από την αρχή</b>: ήταν λάθος η παλιά μέτρηση.${hasOld?' Αλλάζουν και οι παλιές χρονιές.':''}</span></label>
+    <label class="check"><input type="radio" name="${P}From" value="date"> <span><b>Από</b> <input type="date" id="${P}D" value="${today()}" style="width:auto;display:inline-block">: αγοράστηκε ή πουλήθηκε κομμάτι.${hasOld?' Ό,τι είναι πριν μένει με τα παλιά στρέμματα.':''}</span></label>
+    <div class="stack" id="${P}Buy" style="gap:6px;margin-left:30px" hidden>
+      <label class="check"><span id="${P}AmtL">Τιμή αγοράς (€)</span> <input id="${P}Amt" type="number" min="0" step="any" inputmode="decimal" placeholder="προαιρετικό" style="width:9em;display:inline-block"></label>
+      ${others.length?`<label class="check" id="${P}MgL"><span>Ενώθηκε με</span> <select id="${P}Mg" style="width:auto;max-width:100%"><option value="">κανένα από τα αγροτεμάχια μου</option>${others.map(x=>`<option value="${x.id}">${esc(x.name)} (${nf.format(num(x.stremmata))} στρ.)</option>`).join('')}</select></label>`:''}
+      <p class="note" id="${P}MgN" hidden></p>
+      <p class="note" id="${P}AmtN">Μπαίνει στα έξοδα του αγροτεμαχίου, στη χρονιά αυτής της ημερομηνίας.</p></div>
+    <p class="note" id="${P}Sum">Διάλεξε ένα από τα δύο.</p></div>`}
+function areaWhenRead(P,fid,str,name){const old=num(S.fields.get(fid)?.stremmata);if(!$('#'+P+'W'))return {from:'',how:'fix'};
+  const m=document.querySelector(`input[name="${P}From"]:checked`)?.value;if(!m)return {err:`Διάλεξε από πότε ισχύουν τα νέα στρέμματα του «${name}».`};
+  if(m==='all')return {from:'',how:'fix'};const from=$('#'+P+'D').value;if(!isDate(from))return {err:`Γράψε την ημερομηνία αλλαγής του «${name}».`};
+  return {from,how:str>old?'buy':'sell',amount:num($('#'+P+'Amt')?.value)||0,merge:str>old?($('#'+P+'Mg')?.value||''):''}}
+function areaWhenSync(P,fid,str){if(!$('#'+P+'W'))return;const old=num(S.fields.get(fid)?.stremmata),up=str>old,m=document.querySelector(`input[name="${P}From"]:checked`)?.value;
+  $('#'+P+'Buy').hidden=m!=='date';$('#'+P+'AmtL').textContent=up?'Τιμή αγοράς (€)':'Τιμή πώλησης (€)';$('#'+P+'AmtN').textContent=`Μπαίνει στα ${up?'έξοδα («Αγορά γης»)':'έσοδα («Πώληση γης»)'} του αγροτεμαχίου, στη χρονιά αυτής της ημερομηνίας.`;if($('#'+P+'MgL'))$('#'+P+'MgL').hidden=!up;
+  const mg=up&&$('#'+P+'Mg')?.value,o=mg&&S.fields.get(mg),n=$('#'+P+'MgN');n.hidden=!o;
+  if(o)n.textContent=`Το «${o.name}» κλείνει στις ${fmtDate($('#'+P+'D').value)} και κρατά τις παλιές του χρονιές. Από τότε μετράει μέσα σε αυτό το αγροτεμάχιο${Math.abs(old+num(o.stremmata)-str)>=0.05?` (μαζί κάνουν ${nf.format(r1(old+num(o.stremmata)))} στρ.)`:''}.`;
+  const w=areaWhenRead(P,fid,str,'');$('#'+P+'Sum').textContent=w.err?(m?'Γράψε την ημερομηνία.':'Διάλεξε ένα από τα δύο.'):areaChangeTxt(areaChange(fid,str,w.from,w.merge))}
+// Ops for new στρέμματα plus the line kept in the field's «Αλλαγές έκτασης». A merged neighbour closes its running year on the date (like a rental) and stays inactive.
+const entryId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function areaApply(fid,str,w){const f=S.fields.get(fid),old=num(f.stremmata),ops=[...areaChange(fid,str,w.from,w.merge).ops];
+  const log={date:w.from||today(),from:old,to:str,how:w.how};
+  if(w.amount&&w.from){log.amount=w.amount;const y=seasonAtDate(fid,w.from),note=`${nf.format(old)} → ${nf.format(str)} στρ.`,t=Date.now();
+    ops.push({c:'entries',id:entryId(),data:w.how==='buy'?{kind:'work',fieldId:fid,season:y,date:w.from,task:'Αγορά γης',lines:[{cat:'land',amount:w.amount}],note,createdAt:t,updatedAt:t}
+      :{kind:'income',fieldId:fid,season:y,date:w.from,incomeKind:'landsale',amount:w.amount,note,createdAt:t,updatedAt:t}})}
+  const o=w.merge&&S.fields.get(w.merge);
+  if(o){const y=openSeason(w.merge),end={date:w.from,into:fid};
+    if(rentOpenHas(w.merge)){const cid=entryId();end.closeId=cid;end.season=y;
+      ops.push({c:'entries',id:cid,data:{kind:'work',fieldId:w.merge,season:y,date:w.from,task:'Κλείσιμο χρονιάς',harvestDone:true,fieldStr:num(o.stremmata),lines:[],note:`Ενώθηκε με «${f.name}»`,createdAt:Date.now(),updatedAt:Date.now()}})}
+    else end.season=y-1;
+    ops.push({c:'fields',id:w.merge,data:{...o,ended:end,updatedAt:Date.now()}});log.merged=w.merge;log.mergedName=o.name;
+    const mk=kaeksOf(o);if(mk.length)log.kaeks=mk}
+  return {ops,log}}
+const kaeksOf=f=>Array.isArray(f?.kaeks)?f.kaeks.filter(k=>k&&k.no):String(f?.kaek||'').split(/\s*[,;]\s*/).filter(Boolean).map(no=>({no}));
+const kaekRow=k=>`<div class="row kaekrow" style="gap:8px;flex-wrap:nowrap"><input class="kNo" value="${esc(k.no||'')}" placeholder="Κτηματολόγιο, αν υπάρχει" style="flex:2;min-width:0"><input class="kStr" type="number" min="0" step="any" inputmode="decimal" value="${k.str?esc(k.str):''}" placeholder="στρ. (προαιρετικό)" style="flex:1;min-width:0"><button type="button" class="ghost kDel" aria-label="Αφαίρεση">✕</button></div>`;
+// A merged neighbour brings its ΚΑΕΚ along (the ones not there yet).
+function kaeksJoin(f,add){const ks=kaeksOf(f),have=new Set(ks.map(k=>k.no));const all=[...ks,...add.filter(k=>!have.has(k.no))];return {kaeks:all,kaek:all.map(k=>k.no).join(', ')}}
+function kaeksForm(){const ks=[...document.querySelectorAll('#fKaeks .kaekrow')].map(r=>({no:r.querySelector('.kNo').value.trim(),str:num(r.querySelector('.kStr').value)||0})).filter(k=>k.no).map(k=>k.str?k:{no:k.no});
+  return {kaeks:ks,kaek:ks.map(k=>k.no).join(', ')}}
+function kaekSync(){const rows=[...document.querySelectorAll('#fKaeks .kaekrow')],ks=kaeksForm().kaeks,tot=ks.reduce((a,k)=>a+num(k.str),0),str=num($('#fStr')?.value);
+  rows.forEach(r=>r.querySelector('.kDel').hidden=rows.length<2);
+  $('#fKaekSum').textContent=ks.length>1&&tot?`Μαζί ${nf.format(r1(tot))} στρ.${ks.every(k=>k.str)&&Math.abs(tot-str)>=0.05?` · το αγροτεμάχιο έχει ${nf.format(str)}`:''}`:''}
+const areaLogTxt=a=>`${fmtDate(a.date)}: ${nf.format(num(a.from))} → ${nf.format(num(a.to))} στρ. (${a.how==='fix'?'διόρθωση μέτρησης':a.how==='buy'?'αγορά':'πώληση'}${a.amount?' '+money(a.amount):''}${a.mergedName?', ένωση με «'+esc(a.mergedName)+'»':''})`;
 function areaChangeTxt(r){const ys=a=>a.map(y=>seasonName(y)).join(', ');const ch=[];
   if(r.years.length)ch.push((r.years.length===1?'η χρονιά ':'οι χρονιές ')+ys(r.years));if(r.farm)ch.push(plural(r.farm,'κοινό έξοδο','κοινά έξοδα')+' (π.χ. πετρέλαιο)');
   return `Αλλάζουν: η χρονιά που τρέχει${ch.length?', '+ch.join(' και '):''}.${r.kept.length?` Μένουν με τα παλιά στρέμματα: ${ys(r.kept)}.`:''}`}
@@ -1682,25 +1752,18 @@ let kmlPending=[];
 function kmDefault(p,fs){const k=x=>String(x||'').trim().toLocaleLowerCase('el');const f=fs.find(f=>k(f.name)===k(p.name));return f?f.id:p.coords&&p.coords.length<3?'skip':'new-'+(p.crop||'olive')}
 // Υπάρχον αγροτεμάχιο με νέο όριο: ρωτά για στρέμματα (αν ο χάρτης βγάζει άλλα), δέντρα/κλήματα και από πότε ισχύουν τα νέα στρέμματα.
 function kmExtra(i){const p=kmlPending[i],el=$('#kmX'+i),fid=$('#km'+i).value,f=S.fields.get(fid);if(!f||p.coords.length<3){el.innerHTML='';return}
-  const old=num(f.stremmata),map=r1(areaStr(p.coords)),diff=Math.abs(map-old)>=0.05,pl=!CROPS[f.crop]?.noPlants&&CROPS[f.crop]?.plants;
-  const hasOld=diff&&(()=>{const r=areaChange(fid,map,'');return r.years.length||r.farm})();
+  const old=num(f.stremmata),map=r1(areaStr(p.coords)),diff=Math.abs(map-old)>=0.05,pl=!CROPS[f.crop]?.noPlants&&CROPS[f.crop]?.plants,P='km'+i;
   el.innerHTML=`<div class="stack kmarea" style="gap:6px;margin-top:6px">
     ${diff?`<label class="check"><input type="checkbox" id="kmS${i}" checked> <span>Να αλλάξουν τα στρέμματα: ${nf.format(old)} → <input id="kmSv${i}" type="number" min="0" step="any" inputmode="decimal" value="${map}" style="width:6.5em;display:inline-block"> στρ.</span></label>`
       :`<span class="note">Στρέμματα ${nf.format(old)}: ο χάρτης βγάζει τα ίδια, δεν αλλάζουν.</span>`}
     ${pl?`<label class="check"><span>${esc(pl[0].toUpperCase()+pl.slice(1))}:</span> <input id="kmP${i}" type="number" min="0" step="1" inputmode="numeric" value="${num(f.plants)}" style="width:7em;display:inline-block"> <span class="note">άλλαξέ τα αν άλλαξαν</span></label>`:''}
-    ${hasOld?`<div class="stack" id="kmW${i}" style="gap:4px"><b>Από πότε ισχύουν τα νέα στρέμματα;</b>
-      <label class="check"><input type="radio" name="kmFrom${i}" value="all"> <span><b>Από την αρχή</b>: ήταν λάθος η παλιά μέτρηση. Αλλάζουν και οι παλιές χρονιές.</span></label>
-      <label class="check"><input type="radio" name="kmFrom${i}" value="date"> <span><b>Από</b> <input type="date" id="kmD${i}" value="${today()}" style="width:auto;display:inline-block">: αγοράστηκε ή πουλήθηκε κομμάτι. Ό,τι είναι πριν μένει με τα παλιά στρέμματα.</span></label>
-      <p class="note" id="kmSum${i}">Διάλεξε ένα από τα δύο.</p></div>`:''}</div>`;
-  const upd=()=>{const on=$('#kmS'+i)?.checked;if($('#kmW'+i))$('#kmW'+i).hidden=!on;if($('#kmSv'+i))$('#kmSv'+i).disabled=!on;
-    const k=kmArea(i,true);if($('#kmSum'+i))$('#kmSum'+i).textContent=k.txt||'Διάλεξε ένα από τα δύο.'};
-  el.querySelectorAll('input').forEach(x=>{x.addEventListener('change',upd);x.addEventListener('input',upd)});upd()}
-function kmArea(i,dry){const p=kmlPending[i],fid=$('#km'+i).value,f=S.fields.get(fid),old=num(f?.stremmata);const out={ops:[],str:old,plants:f?.plants??0};if(!f||p.coords.length<3)return out;
+    ${diff?areaWhenHtml(P,fid):''}</div>`;
+  const upd=()=>{const on=$('#kmS'+i)?.checked;if($('#'+P+'W'))$('#'+P+'W').hidden=!on;if($('#kmSv'+i))$('#kmSv'+i).disabled=!on;if(on)areaWhenSync(P,fid,r1(num($('#kmSv'+i).value)))};
+  el.querySelectorAll('input,select').forEach(x=>{x.addEventListener('change',upd);x.addEventListener('input',upd)});upd()}
+function kmArea(i){const p=kmlPending[i],fid=$('#km'+i).value,f=S.fields.get(fid),old=num(f?.stremmata);const out={ops:[],str:old,plants:f?.plants??0,log:null};if(!f||p.coords.length<3)return out;
   if($('#kmP'+i))out.plants=Math.max(0,Math.round(num($('#kmP'+i).value)));
   if(!$('#kmS'+i)?.checked)return out;const str=r1(num($('#kmSv'+i).value));if(!(str>0))return {...out,err:`Γράψε τα στρέμματα του «${f.name}» ή βγάλε το τικ.`};out.str=str;if(str===old)return out;
-  let from='';if($('#kmW'+i)){const m=document.querySelector(`input[name="kmFrom${i}"]:checked`)?.value;if(!m)return {...out,err:`Διάλεξε από πότε ισχύουν τα νέα στρέμματα του «${f.name}».`};
-    if(m==='date'){from=$('#kmD'+i).value;if(!isDate(from))return {...out,err:`Γράψε την ημερομηνία αλλαγής του «${f.name}».`}}}
-  const r=areaChange(fid,str,from);out.ops=r.ops;if(dry&&$('#kmW'+i))out.txt=areaChangeTxt(r);return out}
+  const w=areaWhenRead('km'+i,fid,str,f.name);if(w.err)return {...out,err:w.err};const a=areaApply(fid,str,w);return {...out,ops:a.ops,log:a.log}}
 async function handleKml(file){
   const box=$('#kmlImport');
   try{const pms=parseKml(await readKmlFile(file));if(!pms.length)throw new Error('Δεν βρέθηκαν σημεία ή περιγράμματα στο αρχείο.');kmlPending=pms}
@@ -1728,7 +1791,7 @@ async function handleKml(file){
       const geo=p.coords.length>=3?{boundary:coordsToStr(p.coords),lat:null,lon:null}:{boundary:'',lat:p.coords[0][1],lon:p.coords[0][0]};
       if(v.startsWith('new-'))ops.push({c:'fields',id:null,data:{name:p.name,crop:v.slice(4),stremmata:p.coords.length>=3?Math.round(areaStr(p.coords)*10)/10:0,plants:0,variety:'',irrigated:false,notes:'',...geo,createdAt:Date.now()}});
       else{const f=S.fields.get(v);if(p.coords.length<3&&parseCoords(f?.boundary).length>=3)continue; // a point never wipes an existing boundary
-        const k=kmArea(i);if(k.err){toast(k.err);return}ops.push(...k.ops,{c:'fields',id:v,data:{...f,...geo,stremmata:k.str,plants:k.plants,updatedAt:Date.now()}})}n++}
+        const k=kmArea(i);if(k.err){toast(k.err);return}ops.push(...k.ops,{c:'fields',id:v,data:{...f,...geo,stremmata:k.str,plants:k.plants,...(k.log?{areaLog:[...(f.areaLog||[]),k.log]}:{}),...(k.log?.kaeks?kaeksJoin(f,k.log.kaeks):{}),updatedAt:Date.now()}})}n++}
     $('#kmGo').disabled=true;$('#kmGo').textContent='Εισαγωγή…';try{await writeMany(ops)}catch(e){toast('Η εισαγωγή σταμάτησε: '+(e.message||e.code));$('#kmGo').disabled=false;$('#kmGo').textContent='Εισαγωγή';return}
     box.hidden=true;toast(!n?'Δεν άλλαξε τίποτα':n===1?'Εισήχθη 1 αγροτεμάχιο ή όριο':`Εισήχθησαν ${n} αγροτεμάχια ή όρια`)};
 }
@@ -1839,6 +1902,7 @@ async function exportSprayXlsx(){if(typeof XLSX==='undefined'){toast('Η βιβ�
   const rows=sprayRows(filteredStats($('#repSeason').value||''));if(!rows.length){toast('Δεν υπάρχουν προϊόντα για αυτή τη χρονιά');return}
   const wb=XLSX.utils.book_new();const ws=XLSX.utils.json_to_sheet(sprayXRows(rows));XLSX.utils.book_append_sheet(wb,ws,'Ψεκασμοί-Λιπάνσεις');
   if(await saveFile(`Agrologio_psekasmoi_${today()}.xlsx`,new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])))toast('Το Excel αποθηκεύτηκε')}
+// Several ΚΑΕΚ per field (Nick 31/12/2026): f.kaeks [{no,str}], and f.kaek keeps them joined for the spray book and exports.
 const parcelId=f=>[f.eaeNo,f.kaek].filter(Boolean).join(' / ');
 const EPPO={olive:'OLVEU',vine:'VITVI'};
 // Nitrogen from the N of «N-P-K»: kg of N per στρέμμα (only for a quantity in kg).

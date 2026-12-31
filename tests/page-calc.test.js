@@ -148,3 +148,25 @@ test('new στρέμματα from a date: older years and costs keep the old siz
   assert.ok(!r.ops.some((o) => o.id === 'd'));
   assert.strictEqual(r.ops.find((o) => o.id === 'n').data.alloc[0].share, 0.75);
 });
+
+test('a bought neighbouring field merges: it closes on the date, its part of later shared costs moves, the price is a cost', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: { ...olive('B'), stremmata: 5, kaek: '050011, 050012' }, C: olive('C') }, {
+    b1: { kind: 'work', fieldId: 'B', season: 2026, date: '2026-02-01', task: 'Κλάδεμα', lines: [{ cat: 'labor', amount: 50 }] },
+    n: { kind: 'farm', date: '2026-06-01', scope: 'all', alloc: [{ id: 'A', share: 0.4 }, { id: 'B', share: 0.2 }, { id: 'C', share: 0.4 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const a = JSON.parse(run(`JSON.stringify(areaApply('A',15,{from:'2026-03-01',how:'buy',amount:3000,merge:'B'}))`));
+  assert.strictEqual(a.log.merged, 'B');
+  assert.strictEqual(run(`kaeksJoin({kaeks:[{no:'050010',str:3}]},${JSON.stringify(a.log.kaeks)}).kaek`), '050010, 050011, 050012');
+  const byId = Object.fromEntries(a.ops.filter((o) => o.id).map((o) => [o.id, o.data]));
+  assert.deepStrictEqual(byId.n.alloc.map((t) => Math.round(t.share * 100) / 100), [0.6, 0, 0.4]);
+  assert.strictEqual(byId.B.ended.into, 'A');
+  const close = a.ops.find((o) => o.data?.task === 'Κλείσιμο χρονιάς').data;
+  assert.strictEqual(close.fieldId, 'B');
+  const buy = a.ops.find((o) => o.data?.task === 'Αγορά γης').data;
+  assert.strictEqual(buy.lines[0].amount, 3000);
+  run(`for(const o of ${JSON.stringify(a.ops)}){const id=o.id||entryId();(o.c==='fields'?S.fields:S.entries).set(id,o.data)}S.fields.get('A').stremmata=15;memo.clear()`);
+  assert.strictEqual(run(`rentNow(S.fields.get('B'))?.ended`), true);
+  assert.strictEqual(run(`stats().filter(s=>s.fieldId==='B').map(s=>s.season).join()`), '2026');
+  assert.strictEqual(run(`Math.round(stats().find(s=>s.fieldId==='A'&&s.season===2026).byCat.land)`), 3000);
+});
