@@ -696,9 +696,11 @@ const farmInc=e=>e.kind==='income'&&e.fieldId===FARM&&e.incomeKind!=='subsidy';
 // A subsidy paid for the whole farm (Δ14): split per στρέμμα over the fields of that year (one crop or all), like the estimate.
 const farmE=e=>e.kind==='income'&&e.fieldId===FARM;
 const farmSub=e=>e.kind==='income'&&e.fieldId===FARM&&e.incomeKind==='subsidy';
+// The στρέμματα of a field in year y: those kept with its closed year, else today's.
+const strIn=(id,y)=>{for(const e of fieldEntries(id))if(e.kind==='work'&&e.harvestDone&&e.season===y&&e.fieldStr!=null)return num(e.fieldStr);return num(S.fields.get(id)?.stremmata)};
 function farmSubSplit(y,crop,amount){const had=new Set();for(const e of S.entries.values())if(e.season===y&&e.fieldId!==FARM)had.add(e.fieldId);
-  const fs=[...S.fields].filter(([id,f])=>{if(f.crop==='none'||(crop&&f.crop!==crop)||!(num(f.stremmata)>0))return false;const r=rentOfSeason(id,y);if(r&&r.subsidy!=='owner')return false;const o=openSeason(id);return o===y||(o>y&&had.has(id))});
-  const tot=fs.reduce((a,[,f])=>a+num(f.stremmata),0);return tot?fs.map(([id,f])=>({id,amt:Math.round(amount*num(f.stremmata)/tot*100)/100})):[]}
+  const fs=[...S.fields].filter(([id,f])=>{if(f.crop==='none'||(crop&&f.crop!==crop)||!(strIn(id,y)>0))return false;const r=rentOfSeason(id,y);if(r&&r.subsidy!=='owner')return false;const o=openSeason(id);return o===y||(o>y&&had.has(id))});
+  const tot=fs.reduce((a,[id])=>a+strIn(id,y),0);return tot?fs.map(([id])=>({id,amt:Math.round(amount*strIn(id,y)/tot*100)/100})):[]}
 const incUnit=e=>e.unit||'κιλά';
 const UNIT_ONE={'κιλά':'κιλό','λίτρα':'λίτρο','τεμάχια':'τεμάχιο'};
 // Shared costs: all cultivated fields (a field with no crop never takes a share), or only one crop, also the user's own crops.
@@ -1656,9 +1658,49 @@ function rentOutFromForm(id,f,d){const cur=rentEditable(f),others=rentals(f).fil
   const ended=isDate(r.to)&&r.to<today();
   return {list:[...others,r],ops,msg:ended?'Η ενοικίαση τελείωσε. Το αγροτεμάχιο είναι ξανά ενεργό':!cur?`Νοικιασμένο από ${fmtDate(from)}`:''}}
 
+// Νέα στρέμματα για υπάρχον αγροτεμάχιο (Nick 31/12/2026). from '' = ήταν λάθος η παλιά μέτρηση: αλλάζουν και οι παλιές χρονιές και τα κοινά έξοδα.
+// from = ημερομηνία = αγοράστηκε ή πουλήθηκε κομμάτι: ό,τι είναι πριν από αυτή μένει με τα παλιά στρέμματα (παγώνει τώρα, αν δεν είχε παγώσει).
+function areaChange(fid,newStr,from){const f=S.fields.get(fid),old=num(f?.stremmata),ops=[],years=new Set(),kept=new Set();let farm=0;
+  if(!f||!(newStr>=0)||newStr===old)return {ops,years:[],kept:[],farm:0};
+  const after=d=>!from||String(d||'')>=from;
+  for(const [id,e] of S.entries){let d=null;
+    if(e.kind==='farm'){const a=Array.isArray(e.alloc)?e.alloc:null;
+      if(after(e.date)){if(a){const t=a.find(t=>t.id===fid&&num(t.share)>0);if(t&&old>0){d={...e,alloc:a.map(t=>t.id===fid?{...t,share:num(t.share)*newStr/old}:t)};farm++}}
+        else if(computeAlloc(e.scope,e.date).some(t=>t.id===fid))farm++}
+      else if(!a){const c=computeAlloc(e.scope,e.date);if(c.length)d={...e,alloc:c}}}
+    else if(e.fieldId===fid){
+      if(e.kind==='work'&&e.harvestDone){if(after(e.date)){d={...e,fieldStr:newStr};years.add(e.season)}else{kept.add(e.season);if(e.fieldStr==null)d={...e,fieldStr:old}}}
+      if(e.products?.length){const b=d||e;if(after(e.date)){if(num(b.sprayStr??old)===old)d={...b,sprayStr:newStr}}else if(b.sprayStr==null)d={...b,sprayStr:old}}}
+    if(d)ops.push({c:'entries',id,data:{...d,updatedAt:Date.now()}})}
+  return {ops,years:[...years].sort(),kept:[...kept].filter(y=>!years.has(y)).sort(),farm}}
+function areaChangeTxt(r){const ys=a=>a.map(y=>seasonName(y)).join(', ');const ch=[];
+  if(r.years.length)ch.push((r.years.length===1?'η χρονιά ':'οι χρονιές ')+ys(r.years));if(r.farm)ch.push(plural(r.farm,'κοινό έξοδο','κοινά έξοδα')+' (π.χ. πετρέλαιο)');
+  return `Αλλάζουν: η χρονιά που τρέχει${ch.length?', '+ch.join(' και '):''}.${r.kept.length?` Μένουν με τα παλιά στρέμματα: ${ys(r.kept)}.`:''}`}
+
 let kmlPending=[];
 // Same name as an existing field → that field; otherwise a new field of the crop the file says (default olive).
 function kmDefault(p,fs){const k=x=>String(x||'').trim().toLocaleLowerCase('el');const f=fs.find(f=>k(f.name)===k(p.name));return f?f.id:p.coords&&p.coords.length<3?'skip':'new-'+(p.crop||'olive')}
+// Υπάρχον αγροτεμάχιο με νέο όριο: ρωτά για στρέμματα (αν ο χάρτης βγάζει άλλα), δέντρα/κλήματα και από πότε ισχύουν τα νέα στρέμματα.
+function kmExtra(i){const p=kmlPending[i],el=$('#kmX'+i),fid=$('#km'+i).value,f=S.fields.get(fid);if(!f||p.coords.length<3){el.innerHTML='';return}
+  const old=num(f.stremmata),map=r1(areaStr(p.coords)),diff=Math.abs(map-old)>=0.05,pl=!CROPS[f.crop]?.noPlants&&CROPS[f.crop]?.plants;
+  const hasOld=diff&&(()=>{const r=areaChange(fid,map,'');return r.years.length||r.farm})();
+  el.innerHTML=`<div class="stack kmarea" style="gap:6px;margin-top:6px">
+    ${diff?`<label class="check"><input type="checkbox" id="kmS${i}" checked> <span>Να αλλάξουν τα στρέμματα: ${nf.format(old)} → <input id="kmSv${i}" type="number" min="0" step="any" inputmode="decimal" value="${map}" style="width:6.5em;display:inline-block"> στρ.</span></label>`
+      :`<span class="note">Στρέμματα ${nf.format(old)}: ο χάρτης βγάζει τα ίδια, δεν αλλάζουν.</span>`}
+    ${pl?`<label class="check"><span>${esc(pl[0].toUpperCase()+pl.slice(1))}:</span> <input id="kmP${i}" type="number" min="0" step="1" inputmode="numeric" value="${num(f.plants)}" style="width:7em;display:inline-block"> <span class="note">άλλαξέ τα αν άλλαξαν</span></label>`:''}
+    ${hasOld?`<div class="stack" id="kmW${i}" style="gap:4px"><b>Από πότε ισχύουν τα νέα στρέμματα;</b>
+      <label class="check"><input type="radio" name="kmFrom${i}" value="all"> <span><b>Από την αρχή</b>: ήταν λάθος η παλιά μέτρηση. Αλλάζουν και οι παλιές χρονιές.</span></label>
+      <label class="check"><input type="radio" name="kmFrom${i}" value="date"> <span><b>Από</b> <input type="date" id="kmD${i}" value="${today()}" style="width:auto;display:inline-block">: αγοράστηκε ή πουλήθηκε κομμάτι. Ό,τι είναι πριν μένει με τα παλιά στρέμματα.</span></label>
+      <p class="note" id="kmSum${i}">Διάλεξε ένα από τα δύο.</p></div>`:''}</div>`;
+  const upd=()=>{const on=$('#kmS'+i)?.checked;if($('#kmW'+i))$('#kmW'+i).hidden=!on;if($('#kmSv'+i))$('#kmSv'+i).disabled=!on;
+    const k=kmArea(i,true);if($('#kmSum'+i))$('#kmSum'+i).textContent=k.txt||'Διάλεξε ένα από τα δύο.'};
+  el.querySelectorAll('input').forEach(x=>{x.addEventListener('change',upd);x.addEventListener('input',upd)});upd()}
+function kmArea(i,dry){const p=kmlPending[i],fid=$('#km'+i).value,f=S.fields.get(fid),old=num(f?.stremmata);const out={ops:[],str:old,plants:f?.plants??0};if(!f||p.coords.length<3)return out;
+  if($('#kmP'+i))out.plants=Math.max(0,Math.round(num($('#kmP'+i).value)));
+  if(!$('#kmS'+i)?.checked)return out;const str=r1(num($('#kmSv'+i).value));if(!(str>0))return {...out,err:`Γράψε τα στρέμματα του «${f.name}» ή βγάλε το τικ.`};out.str=str;if(str===old)return out;
+  let from='';if($('#kmW'+i)){const m=document.querySelector(`input[name="kmFrom${i}"]:checked`)?.value;if(!m)return {...out,err:`Διάλεξε από πότε ισχύουν τα νέα στρέμματα του «${f.name}».`};
+    if(m==='date'){from=$('#kmD'+i).value;if(!isDate(from))return {...out,err:`Γράψε την ημερομηνία αλλαγής του «${f.name}».`}}}
+  const r=areaChange(fid,str,from);out.ops=r.ops;if(dry&&$('#kmW'+i))out.txt=areaChangeTxt(r);return out}
 async function handleKml(file){
   const box=$('#kmlImport');
   try{const pms=parseKml(await readKmlFile(file));if(!pms.length)throw new Error('Δεν βρέθηκαν σημεία ή περιγράμματα στο αρχείο.');kmlPending=pms}
@@ -1673,20 +1715,20 @@ async function handleKml(file){
   const row=(p,i)=>`<div class="row kmrow" style="flex-wrap:nowrap;gap:12px" ${known[i]?'data-known hidden':''}>${shapeSvg({boundary:coordsToStr(p.coords),crop:'olive'})}
     <div class="stack" style="gap:6px;flex:1;min-width:0"><b>${esc(p.name)}</b><span class="note">${p.coords.length>=3?`≈ ${nf.format(areaStr(p.coords))} στρ.`:'Σημείο'}${known[i]?' · υπάρχει ήδη χωρίς αλλαγές':!def[i].startsWith('new-')?' · νέο όριο για υπάρχον αγροτεμάχιο':''}</span>
     ${p.pieces>1?`<span class="note">Το αρχείο έχει ${p.pieces} κομμάτια· κρατήθηκε το μεγαλύτερο.</span>`:''}${p.coords.length<3&&!def[i].startsWith('new-')&&parseCoords(S.fields.get(def[i])?.boundary).length>=3?'<span class="note">Το υπάρχον όριο μένει· κρατιέται μόνο αν δεν έχει όριο.</span>':''}
-    <div class="fields"><select id="km${i}">${opts}</select></div></div></div>`;
+    <div class="fields"><select id="km${i}">${opts}</select></div><div id="kmX${i}"></div></div></div>`;
   box.innerHTML=`<h2>Εισαγωγή από ${esc(file.name)}</h2>
   <p class="note">${nShow?'Διάλεξε για κάθε σχήμα αν είναι νέο αγροτεμάχιο ή ανήκει σε υπάρχον. Τα στρέμματα υπολογίζονται από τον χάρτη, μπορείς να τα αλλάξεις μετά.':'Δεν βρέθηκε κάτι νέο: όλα τα σχήματα του αρχείου υπάρχουν ήδη στην εφαρμογή.'}</p>
   <div class="stack">${kmlPending.map(row).join('')}</div>
   ${nKnown?`<p class="note" id="kmKnown">${nKnown===1?'1 σχήμα υπάρχει':nKnown+' σχήματα υπάρχουν'} ήδη στην εφαρμογή χωρίς αλλαγές και ${nKnown===1?'παραλείπεται':'παραλείπονται'}. <button type="button" class="ghost" id="kmShow">Εμφάνιση</button></p>`:''}
   ${kmlPending.lines?`<p class="note">${kmlPending.lines===1?'Μία γραμμή (π.χ. δρόμος) δεν εισάγεται':kmlPending.lines+' γραμμές (π.χ. δρόμοι) δεν εισάγονται'}, γιατί δεν είναι αγροτεμάχια.</p>`:''}
   <div class="row">${nShow?'<button class="primary" id="kmGo">Εισαγωγή</button><button data-act="hideCard">Ακύρωση</button>':'<button class="primary" id="kmGo" hidden>Εισαγωγή</button><button data-act="hideCard">Κλείσιμο</button>'}</div>`;
-  kmlPending.forEach((p,i)=>{$('#km'+i).value=known[i]?'skip':def[i]});
+  kmlPending.forEach((p,i)=>{$('#km'+i).value=known[i]?'skip':def[i];kmExtra(i);$('#km'+i).addEventListener('change',()=>kmExtra(i))});
   if($('#kmShow'))$('#kmShow').onclick=()=>{box.querySelectorAll('[data-known]').forEach(r=>r.hidden=false);$('#kmKnown').hidden=true;$('#kmGo').hidden=false};
   $('#kmGo').onclick=async()=>{let n=0;const ops=[];for(const [i,p] of kmlPending.entries()){const v=$('#km'+i).value;if(v==='skip')continue;
       const geo=p.coords.length>=3?{boundary:coordsToStr(p.coords),lat:null,lon:null}:{boundary:'',lat:p.coords[0][1],lon:p.coords[0][0]};
       if(v.startsWith('new-'))ops.push({c:'fields',id:null,data:{name:p.name,crop:v.slice(4),stremmata:p.coords.length>=3?Math.round(areaStr(p.coords)*10)/10:0,plants:0,variety:'',irrigated:false,notes:'',...geo,createdAt:Date.now()}});
       else{const f=S.fields.get(v);if(p.coords.length<3&&parseCoords(f?.boundary).length>=3)continue; // a point never wipes an existing boundary
-        ops.push({c:'fields',id:v,data:{...f,...geo,updatedAt:Date.now()}})}n++}
+        const k=kmArea(i);if(k.err){toast(k.err);return}ops.push(...k.ops,{c:'fields',id:v,data:{...f,...geo,stremmata:k.str,plants:k.plants,updatedAt:Date.now()}})}n++}
     $('#kmGo').disabled=true;$('#kmGo').textContent='Εισαγωγή…';try{await writeMany(ops)}catch(e){toast('Η εισαγωγή σταμάτησε: '+(e.message||e.code));$('#kmGo').disabled=false;$('#kmGo').textContent='Εισαγωγή';return}
     box.hidden=true;toast(!n?'Δεν άλλαξε τίποτα':n===1?'Εισήχθη 1 αγροτεμάχιο ή όριο':`Εισήχθησαν ${n} αγροτεμάχια ή όρια`)};
 }

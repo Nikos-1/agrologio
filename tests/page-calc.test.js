@@ -117,3 +117,34 @@ test('carrying olives to the mill soon after the harvest stays in that harvest y
   assert.strictEqual(run(`!!lateHarvestTask('Μεταφορά στο ελαιουργείο',gapAt('A','2027-02-05'),'2027-02-05')`), false);
   assert.strictEqual(run(`!!lateHarvestTask('Κλάδεμα',gapAt('A','2026-12-05'),'2026-12-05')`), false);
 });
+
+test('new στρέμματα from a KML: a wrong old measurement changes the old years too', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-10', task: 'Συγκομιδή', harvestDone: true, fieldStr: 10, lines: [] },
+    d: { kind: 'farm', date: '2025-05-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const r = JSON.parse(run(`JSON.stringify(areaChange('A',15,''))`));
+  assert.deepStrictEqual(r.years, [2025]);
+  assert.strictEqual(r.farm, 1);
+  const h = r.ops.find((o) => o.id === 'h').data, d = r.ops.find((o) => o.id === 'd').data;
+  assert.strictEqual(h.fieldStr, 15);
+  run(`S.entries.set('d',${JSON.stringify(d)});S.fields.get('A').stremmata=15;memo.clear()`);
+  assert.deepStrictEqual(JSON.parse(run(`JSON.stringify(farmTargets(S.entries.get('d')).map(t=>Math.round(t.share*100)))`)), [60, 40]);
+});
+
+test('new στρέμματα from a date: older years and costs keep the old size', () => {
+  const run = load('2026-12-31');
+  setData(run, { A: olive('A'), B: olive('B') }, {
+    h: { kind: 'work', fieldId: 'A', season: 2025, date: '2025-12-10', task: 'Συγκομιδή', harvestDone: true, lines: [] },
+    d: { kind: 'farm', date: '2025-05-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+    n: { kind: 'farm', date: '2026-03-01', scope: 'all', alloc: [{ id: 'A', share: 0.5 }, { id: 'B', share: 0.5 }], lines: [{ cat: 'diesel', amount: 100 }] },
+  });
+  const r = JSON.parse(run(`JSON.stringify(areaChange('A',15,'2026-01-15'))`));
+  assert.deepStrictEqual(r.years, []);
+  assert.deepStrictEqual(r.kept, [2025]);
+  assert.strictEqual(r.farm, 1);
+  assert.strictEqual(r.ops.find((o) => o.id === 'h').data.fieldStr, 10);
+  assert.ok(!r.ops.some((o) => o.id === 'd'));
+  assert.strictEqual(r.ops.find((o) => o.id === 'n').data.alloc[0].share, 0.75);
+});
