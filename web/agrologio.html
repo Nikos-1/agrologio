@@ -1413,13 +1413,38 @@ function bindDebtPay(){const f=$('#dpForm');if(!f)return;f.onsubmit=async ev=>{e
 let lmapById=new Map(),lmap=null,lmapLayer=null,lmapKey='',lmapFail=0,lmapOk=0,lmapOff=false;
 const liveMapOk=()=>!!(window.L&&window.katastixoNative&&navigator.onLine&&!lmapOff);
 addEventListener('online',()=>{lmapOff=false;lmapFail=0;renderFields()});addEventListener('offline',()=>{lmapOff=true;renderFields()});
+// Esri has no picture past some zoom in many places (rural Greece: level 18) and sends grey «Map data not yet available» tiles
+// instead of an error (Nick 31/12/2026). Its tilemap says which tiles exist, so past the deepest real level here the last one is stretched.
+const ESRI_TM='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tilemap/',esriTm=new Map(),esriDone=new Map();
+function esriTile(z,lat,lng){const n=2**z,s=Math.sin(lat*Math.PI/180);return [Math.floor((lng+180)/360*n),Math.floor((0.5-Math.log((1+s)/(1-s))/(4*Math.PI))*n)]}
+const esriKey=(z,x,y)=>z+'/'+Math.floor(y/8)*8+'/'+Math.floor(x/8)*8;
+const esriRead=(j,z,x,y)=>{if(!j.valid||!Array.isArray(j.data))return false;const lo=j.location||{left:Math.floor(x/8)*8,top:Math.floor(y/8)*8,width:8};return !!j.data[(y-lo.top)*lo.width+(x-lo.left)]};
+// Already known: true / false; not asked yet: undefined.
+const esriKnown=(z,x,y)=>{const j=esriDone.get(esriKey(z,x,y));return j?esriRead(j,z,x,y):undefined};
+// true / false, or null when the tilemap cannot be read (then nothing changes).
+async function esriHas(z,x,y){const k=esriKey(z,x,y),[,r0,c0]=k.split('/');
+  if(!esriTm.has(k))esriTm.set(k,fetch(`${ESRI_TM}${z}/${r0}/${c0}/8/8`).then(r=>r.ok?r.json():null).catch(()=>null));
+  const j=await esriTm.get(k);if(!j||typeof j!=='object'){esriTm.delete(k);return null}esriDone.set(k,j);return esriRead(j,z,x,y)}
+// The deepest level with real tiles at c, looking from zoom down; has(z,x,y) answers true/false/undefined/null.
+function esriDeep(zoom,c,top0,has){const top=Math.min(top0,Math.round(zoom));if(top<14)return top0;
+  for(let z=top;z>=14;z--){const [x,y]=esriTile(z,c.lat,c.lng),h=has(z,x,y);if(h===undefined||h===null)return h;if(h)return z===top?top0:z}return 13}
+// Must be called before the layer is added: on a zoom the answer is set before the layer asks for its tiles, when it is already known.
+function esriDepth(layer,map,top0=19){let run=0;
+  const set=deep=>{if(layer.options.maxNativeZoom===deep)return false;layer.options.maxNativeZoom=deep;return true};
+  const chk=async(zoom,c)=>{const id=++run,top=Math.min(top0,Math.round(zoom));
+    if(top>=14&&top<top0){const [nx,ny]=esriTile(top+1,c.lat,c.lng);esriHas(top+1,nx,ny)} // ready for the next zoom
+    const memo=new Map();for(let z=Math.min(top0,top);z>=14;z--){const [x,y]=esriTile(z,c.lat,c.lng);const h=await esriHas(z,x,y);if(id!==run)return;if(h===null)return;memo.set(z,h);if(h)break}
+    const deep=esriDeep(zoom,c,top0,z=>memo.get(z));if(deep!=null&&set(deep)&&layer._map)layer.redraw()};
+  map.on('zoomanim',e=>{const d=esriDeep(e.zoom,e.center,top0,esriKnown);if(d!=null)set(d);else chk(e.zoom,e.center)});
+  map.on('moveend',()=>chk(map.getZoom(),map.getCenter()));return layer}
 function renderLiveMap(box,items,missing){const css=getComputedStyle(document.documentElement),cv=n=>css.getPropertyValue(n).trim();
   if(box.dataset.mode!=='live'||!lmap){if(lmap){lmap.remove();lmap=null}box.dataset.mode='live';box.hidden=false;
     box.innerHTML=`<div class="row" style="justify-content:space-between"><h2>Χάρτης αγροτεμαχίων</h2><span class="legend" id="lmLegend"></span></div><div id="lmap" class="lmap" role="region" aria-label="Χάρτης με όλα τα αγροτεμάχια"></div><p class="note" id="lmNote"></p>`;
-    const E='https://server.arcgisonline.com/ArcGIS/rest/services/',t=(x,o)=>L.tileLayer(E+x+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,maxNativeZoom:x.includes('Imagery')?19:18,...o}).on('tileerror',()=>{if(++lmapFail>=6&&!lmapOk){lmapOff=true;setTimeout(renderFields)}}).on('tileload',()=>{lmapOk++});
-    const sat=L.layerGroup([t('World_Imagery',{attribution:'Εικόνες © Esri, Maxar, Earthstar Geographics'}),t('Reference/World_Transportation'),t('Reference/World_Boundaries_and_Places')]);
+    const E='https://server.arcgisonline.com/ArcGIS/rest/services/',t=(x,o)=>L.tileLayer(E+x+'/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:x.includes('Imagery')?19:18,...o}).on('tileerror',()=>{if(++lmapFail>=6&&!lmapOk){lmapOff=true;setTimeout(renderFields)}}).on('tileload',()=>{lmapOk++});
+    const img=t('World_Imagery',{attribution:'Εικόνες © Esri, Maxar, Earthstar Geographics'});
+    const sat=L.layerGroup([img,t('Reference/World_Transportation'),t('Reference/World_Boundaries_and_Places')]);
     const str=L.layerGroup([t('World_Street_Map',{attribution:'Χάρτης © Esri, HERE, OpenStreetMap'})]);
-    lmap=L.map('lmap',{attributionControl:true});lmap.attributionControl.setPrefix(false);
+    lmap=L.map('lmap',{attributionControl:true,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120});lmap.attributionControl.setPrefix(false);esriDepth(img,lmap);
     let pick='sat';try{pick=localStorage.getItem('agrologio-map')||'sat'}catch{}(pick==='str'?str:sat).addTo(lmap);
     L.control.layers({'Δορυφόρος':sat,'Δρόμοι':str},null,{collapsed:false,position:'topright'}).addTo(lmap);
     const All=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','lmall');b.type='button';b.textContent='Όλα';b.title='Δείξε όλα τα αγροτεμάχια';L.DomEvent.disableClickPropagation(b);b.onclick=()=>mapFitAll(true);return b}});new All({position:'topleft'}).addTo(lmap);
@@ -1690,8 +1715,8 @@ function treeCount(f,id){const box=$('#tcBox'),coords=parseCoords(f.boundary),r7
         <p class="note" style="margin:0">Μεγέθυνε μέχρι να ξεχωρίζει κάθε κόμη. Μετράνε μόνο οι κουκκίδες μέσα στο κίτρινο όριο.</p>
         <p class="note" style="margin:0">${id?'Οι κουκκίδες κρατιούνται, μπορείς να συνεχίσεις άλλη μέρα από εκεί που σταμάτησες.':''}</p></aside></div>
       <div id="tcAsk"></div>`;
-    tcMap=L.map('tcMap',{attributionControl:true,doubleClickZoom:false,maxZoom:21});tcMap.attributionControl.setPrefix(false);
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Εικόνες © Esri, Maxar, Earthstar Geographics'}).addTo(tcMap);
+    tcMap=L.map('tcMap',{attributionControl:true,doubleClickZoom:false,maxZoom:21,zoomSnap:0.5,zoomDelta:0.5,wheelPxPerZoomLevel:120});tcMap.attributionControl.setPrefix(false);
+    esriDepth(L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:21,maxNativeZoom:19,attribution:'Εικόνες © Esri, Maxar, Earthstar Geographics'}),tcMap).addTo(tcMap);
     const bnd=L.polygon(coords.map(q=>[q[1],q[0]]),{color:'#ffd54a',weight:3,fill:false,interactive:false}).addTo(tcMap);
     const fit=()=>tcMap.fitBounds(bnd.getBounds(),{padding:[20,20],animate:false});
     const All=L.Control.extend({onAdd(){const b=L.DomUtil.create('button','lmall tcall');b.type='button';b.textContent='Όλο';b.title='Δείξε όλο το αγροτεμάχιο';L.DomEvent.disableClickPropagation(b);b.onclick=fit;return b}});new All({position:'topleft'}).addTo(tcMap);
